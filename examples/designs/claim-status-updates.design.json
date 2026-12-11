@@ -1,0 +1,105 @@
+{
+  "pattern_name": "Consent-gated notification",
+  "pattern_version": "1.0",
+  "summary": "Bind the claim-status plan to consent-gated notification: store the choice, then send or suppress from that choice.",
+  "participants": [
+    {
+      "participant": "preference",
+      "component_ref": "comp-consent-store",
+      "slice_ref": "slice-consent",
+      "reason": ""
+    },
+    {
+      "participant": "source",
+      "component_ref": "",
+      "slice_ref": "slice-stage-alert",
+      "reason": "The plan assumes the claims system emits the stage-change event. That system is not a component in the plan."
+    },
+    {
+      "participant": "policy",
+      "component_ref": "comp-alert-sender",
+      "slice_ref": "slice-stage-alert",
+      "reason": ""
+    },
+    {
+      "participant": "template",
+      "component_ref": "comp-alert-sender",
+      "slice_ref": "slice-stage-alert",
+      "reason": ""
+    },
+    {
+      "participant": "sender",
+      "component_ref": "comp-alert-sender",
+      "slice_ref": "slice-stage-alert",
+      "reason": ""
+    },
+    {
+      "participant": "decision",
+      "component_ref": "comp-alert-sender",
+      "slice_ref": "slice-stage-alert",
+      "reason": ""
+    }
+  ],
+  "invariants": [
+    {
+      "id": "N1",
+      "component_ref": "comp-consent-store",
+      "proves": [{"story_ref": "story-consent", "criterion_index": 1}],
+      "note": "Nothing is pre-selected, and text, email, and no updates are all offered."
+    },
+    {
+      "id": "N2",
+      "component_ref": "comp-alert-sender",
+      "proves": [{"story_ref": "story-consent", "criterion_index": 2}],
+      "note": "No updates writes a suppress decision and sends nothing."
+    },
+    {
+      "id": "N3",
+      "component_ref": "comp-consent-store",
+      "proves": [{"story_ref": "story-consent", "criterion_index": 3}],
+      "note": "The previous choice is kept, and the new choice is the one the next send reads."
+    },
+    {
+      "id": "N4",
+      "component_ref": "comp-alert-sender",
+      "proves": [
+        {"story_ref": "story-consent", "criterion_index": 2},
+        {"story_ref": "story-send-alert", "criterion_index": 1}
+      ],
+      "note": "The sender uses the stored channel and does not choose one."
+    },
+    {
+      "id": "N5",
+      "component_ref": "comp-alert-sender",
+      "proves": [{"story_ref": "story-send-alert", "criterion_index": 2}],
+      "note": "A template is sent only after its readability check has passed."
+    },
+    {
+      "id": "N6",
+      "component_ref": "comp-alert-sender",
+      "proves": [{"story_ref": "story-send-alert", "criterion_index": 1}],
+      "note": "The 15 minutes are measured from the event time."
+    },
+    {
+      "id": "N7",
+      "component_ref": "comp-alert-sender",
+      "proves": [],
+      "note": "No story criterion tests masking yet. The decision record must not store the full contact address."
+    }
+  ],
+  "collaborations": [
+    "Capture writes the choice and sends nothing.",
+    "Notify reads the current choice and either suppresses or sends the approved template."
+  ],
+  "data_notes": [
+    "Choice keeps the channel, the time, the source, and the previous choice.",
+    "Decision keeps the outcome, channel, template, and times, and not the contact address."
+  ],
+  "left_out": ["story-history-view", "story-delivery-spike"],
+  "assumptions": [
+    "The claims system emits a stage-change event with an occurred-at time."
+  ],
+  "seams": [
+    "The decision record is the seam for story-history-view. History can list decisions later without sending again."
+  ]
+}

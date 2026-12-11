@@ -38,8 +38,9 @@ VAGUE = re.compile(
     r"appropriate(ly)?|properly|robust|efficient(ly)?|as needed|reasonable|adequate)\b",
     re.I,
 )
-WALKING_SKELETON = re.compile(r"walking skeleton|thin end[- ]to[- ]end|end[- ]to[- ]end skeleton",
-                              re.I)
+WALKING_SKELETON = re.compile(
+    r"walking skeleton|thin end[- ]to[- ]end|end[- ]to[- ]end skeleton", re.I
+)
 
 # metric -> +1 when higher is better, -1 when lower is better, 0 when neutral
 DIRECTION = {
@@ -81,10 +82,13 @@ def load_cases(path: Path) -> list[Case]:
     cases = []
     for raw in json.loads(path.read_text(encoding="utf-8")):
         idea = raw.get("idea") or (root / raw["idea_file"]).read_text(encoding="utf-8")
-        cases.append(Case(
-            id=raw["id"], idea=idea,
-            expect=[Expectation(e["name"], e["pattern"]) for e in raw.get("expect", [])],
-        ))
+        cases.append(
+            Case(
+                id=raw["id"],
+                idea=idea,
+                expect=[Expectation(e["name"], e["pattern"]) for e in raw.get("expect", [])],
+            )
+        )
     return cases
 
 
@@ -111,8 +115,11 @@ def backlog_text(backlog: Backlog) -> str:
     return "\n".join(parts)
 
 
-def score(backlog: Backlog, findings: list[Finding] | None = None,
-          expectations: list[Expectation] | None = None) -> dict[str, Any]:
+def score(
+    backlog: Backlog,
+    findings: list[Finding] | None = None,
+    expectations: list[Expectation] | None = None,
+) -> dict[str, Any]:
     findings = lint(backlog) if findings is None else findings
     expectations = expectations or []
     stories = [s for _, _, s in backlog.iter_stories()]
@@ -129,15 +136,17 @@ def score(backlog: Backlog, findings: list[Finding] | None = None,
         "untested_claims": rule_count("untested-claim"),
         "broad_stories": rule_count("story-too-broad"),
         "stories_over_5_points": sum(1 for s in stories if s.story_points > 5),
-        "ac_with_number_pct": round(100 * sum(1 for a in acs if re.search(r"\d", a))
-                                    / len(acs)) if acs else 0,
+        "ac_with_number_pct": round(100 * sum(1 for a in acs if re.search(r"\d", a)) / len(acs))
+        if acs
+        else 0,
         "vague_words": sum(len(VAGUE.findall(a)) for a in acs),
-        "walking_skeleton": int(any(WALKING_SKELETON.search(f"{s.title} {s.description}")
-                                    for s in stories)),
-        "dod_recorded": int(any(a.lower().startswith("definition of done")
-                                for a in backlog.assumptions)),
-        "expectations_met_pct": round(100 * len(met) / len(expectations)) if expectations
-        else 100,
+        "walking_skeleton": int(
+            any(WALKING_SKELETON.search(f"{s.title} {s.description}") for s in stories)
+        ),
+        "dod_recorded": int(
+            any(a.lower().startswith("definition of done") for a in backlog.assumptions)
+        ),
+        "expectations_met_pct": round(100 * len(met) / len(expectations)) if expectations else 100,
         "expectations_missed": [e.name for e in expectations if e.name not in met],
     }
 
@@ -170,6 +179,7 @@ def compare(before: dict[str, dict[str, Any]], after: dict[str, dict[str, Any]])
 
 # --- command line ----------------------------------------------------------------------
 
+
 def _load_results(folder: Path) -> dict[str, dict[str, Any]]:
     results = {}
     for metrics_file in sorted(folder.glob("*/metrics.json")):
@@ -179,8 +189,13 @@ def _load_results(folder: Path) -> dict[str, dict[str, Any]]:
     return results
 
 
-def main(argv: list[str] | None = None, *, llm: Any = None, stdin: TextIO = sys.stdin,
-         out: TextIO = sys.stdout) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    llm: Any = None,
+    stdin: TextIO = sys.stdin,
+    out: TextIO = sys.stdout,
+) -> int:
     parser = argparse.ArgumentParser(prog="run_eval", description="Evaluate the intake agent")
     sub = parser.add_subparsers(dest="cmd", required=True)
     default_cases = Path("evals/intake/cases.json")
@@ -188,16 +203,24 @@ def main(argv: list[str] | None = None, *, llm: Any = None, stdin: TextIO = sys.
     run = sub.add_parser("run", help="Plan every case and score it (uses Claude; costs money)")
     run.add_argument("--label", required=True)
     run.add_argument("--prompt-version", default="v2")
-    run.add_argument("--context-file", type=Path, action="append", default=[],
-                     help="Extra context for every case (repeatable)")
+    run.add_argument(
+        "--context-file",
+        type=Path,
+        action="append",
+        default=[],
+        help="Extra context for every case (repeatable)",
+    )
     run.add_argument("--cases", type=Path, default=default_cases)
     run.add_argument("--only", action="append", help="Run only these case ids")
     run.add_argument("--effort", default="high")
     run.add_argument("--model", default=None)
     run.add_argument("--results-dir", type=Path, default=Path("evals/results"))
     run.add_argument("--yes", action="store_true", help="Skip the cost confirmation")
-    run.add_argument("--overwrite", action="store_true",
-                     help="Replace an existing results folder with the same label")
+    run.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Replace an existing results folder with the same label",
+    )
 
     sc = sub.add_parser("score", help="Score an existing backlog.json (free)")
     sc.add_argument("--backlog", type=Path, required=True)
@@ -235,18 +258,27 @@ def main(argv: list[str] | None = None, *, llm: Any = None, stdin: TextIO = sys.
     # run
     unknown = [c for c in (args.only or []) if c not in cases]
     if unknown:
-        print(f"Unknown case id(s): {', '.join(unknown)}. Known: {', '.join(sorted(cases))}",
-              file=out)
+        print(
+            f"Unknown case id(s): {', '.join(unknown)}. Known: {', '.join(sorted(cases))}", file=out
+        )
         return 1
     selected = [cases[c] for c in (args.only or cases)]
     folder = args.results_dir / args.label
     if folder.exists() and any(folder.iterdir()) and not args.overwrite:
-        print(f"{folder} already has results. Use a new --label, or --overwrite to replace "
-              "them (old and new results are never mixed).", file=out)
+        print(
+            f"{folder} already has results. Use a new --label, or --overwrite to replace "
+            "them (old and new results are never mixed).",
+            file=out,
+        )
         return 1
     if not args.yes:
-        print(f"This plans {len(selected)} idea(s) with Claude at effort '{args.effort}' "
-              f"(roughly a few dollars each). Continue? [y/N] ", end="", file=out, flush=True)
+        print(
+            f"This plans {len(selected)} idea(s) with Claude at effort '{args.effort}' "
+            f"(roughly a few dollars each). Continue? [y/N] ",
+            end="",
+            file=out,
+            flush=True,
+        )
         if stdin.readline().strip().lower() not in ("y", "yes"):
             print("Cancelled.", file=out)
             return 1
@@ -258,11 +290,15 @@ def main(argv: list[str] | None = None, *, llm: Any = None, stdin: TextIO = sys.
         shutil.rmtree(folder)
     llm = llm or ClaudeLLM(model=args.model)
     planner = BacklogPlanner(llm, effort=args.effort, prompt_version=args.prompt_version)
-    context = "\n\n---\n\n".join(p.read_text(encoding="utf-8").strip()
-                                    for p in args.context_file)
-    summary = {"label": args.label, "prompt_version": args.prompt_version,
-               "context_files": [str(p) for p in args.context_file],
-               "model": llm.model, "started": datetime.now(UTC).isoformat(), "cases": {}}
+    context = "\n\n---\n\n".join(p.read_text(encoding="utf-8").strip() for p in args.context_file)
+    summary = {
+        "label": args.label,
+        "prompt_version": args.prompt_version,
+        "context_files": [str(p) for p in args.context_file],
+        "model": llm.model,
+        "started": datetime.now(UTC).isoformat(),
+        "cases": {},
+    }
     for case in selected:
         print(f"[{case.id}] planning...", file=out, flush=True)
         target = folder / case.id
@@ -278,9 +314,12 @@ def main(argv: list[str] | None = None, *, llm: Any = None, stdin: TextIO = sys.
         (target / "metrics.json").write_text(json.dumps(metrics, indent=2))
         (target / "model-calls.json").write_text(json.dumps(result.calls, indent=2))
         summary["cases"][case.id] = metrics
-        print(f"[{case.id}] expectations {metrics['expectations_met_pct']}%, "
-              f"untested claims {metrics['untested_claims']}, "
-              f"lint errors {metrics['lint_errors']}", file=out)
+        print(
+            f"[{case.id}] expectations {metrics['expectations_met_pct']}%, "
+            f"untested claims {metrics['untested_claims']}, "
+            f"lint errors {metrics['lint_errors']}",
+            file=out,
+        )
     (folder / "summary.json").write_text(json.dumps(summary, indent=2))
     print(f"Results: {folder}", file=out)
     return 0

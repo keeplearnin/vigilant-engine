@@ -37,14 +37,18 @@ def save_plan_outputs(store: RunStore, brief: IdeaBrief, result: PlanResult) -> 
     store.write_json("model-calls.json", result.calls)
     store.write_text("backlog.md", to_markdown(result.backlog, result.findings, store.run_id))
     backlog_digest = digest(result.backlog.model_dump())
-    store.events.append("intake.planned", actor="agent:intake", payload={
-        "backlog_digest": backlog_digest,
-        "counts": result.backlog.counts(),
-        "attempts": result.attempts,
-        "chosen_attempt": result.chosen_attempt,
-        "repair_error": result.repair_error,
-        "publishable": result.publishable,
-    })
+    store.events.append(
+        "intake.planned",
+        actor="agent:intake",
+        payload={
+            "backlog_digest": backlog_digest,
+            "counts": result.backlog.counts(),
+            "attempts": result.attempts,
+            "chosen_attempt": result.chosen_attempt,
+            "repair_error": result.repair_error,
+            "publishable": result.publishable,
+        },
+    )
     return backlog_digest
 
 
@@ -97,20 +101,39 @@ def record_edit_if_changed(store: RunStore, backlog: Backlog, actor: str) -> str
             if event.get("type") == "intake.backlog_edited":
                 last_edit = event.get("payload", {}).get("to")
         if last_edit != current:  # one event per distinct edit, not per command
-            store.events.append("intake.backlog_edited", actor=actor,
-                                payload={"from": planned, "to": current})
+            store.events.append(
+                "intake.backlog_edited", actor=actor, payload={"from": planned, "to": current}
+            )
     return current
 
 
-def record_approval(store: RunStore, *, plan_digest: str, project: str, issues: int,
-                    approver: str, method: str, os_user: str, interactive: bool,
-                    backlog_digest: str) -> dict[str, Any]:
+def record_approval(
+    store: RunStore,
+    *,
+    plan_digest: str,
+    project: str,
+    issues: int,
+    approver: str,
+    method: str,
+    os_user: str,
+    interactive: bool,
+    backlog_digest: str,
+) -> dict[str, Any]:
     """Record a human approval. Local identity is self-asserted, so the method is recorded
     with it; a hosted deployment takes the approver from single sign-on instead."""
-    return store.events.append("intake.approved", actor=f"human:{approver}", payload={
-        "project": project, "backlog_digest": backlog_digest, "plan_digest": plan_digest,
-        "issues": issues, "method": method, "os_user": os_user, "interactive": interactive,
-    })
+    return store.events.append(
+        "intake.approved",
+        actor=f"human:{approver}",
+        payload={
+            "project": project,
+            "backlog_digest": backlog_digest,
+            "plan_digest": plan_digest,
+            "issues": issues,
+            "method": method,
+            "os_user": os_user,
+            "interactive": interactive,
+        },
+    )
 
 
 def validation_summary(exc: Exception, limit: int = 10) -> str:
@@ -130,9 +153,17 @@ def validation_summary(exc: Exception, limit: int = 10) -> str:
 
 def run_summary(store: RunStore) -> dict[str, Any]:
     """A plain-language status for one run, derived only from its files and event log."""
-    summary: dict[str, Any] = {"run_id": store.run_id, "product": None, "counts": None,
-                               "state": "in progress", "error": None, "created": [],
-                               "started": None, "errors": 0, "warnings": 0}
+    summary: dict[str, Any] = {
+        "run_id": store.run_id,
+        "product": None,
+        "counts": None,
+        "state": "in progress",
+        "error": None,
+        "created": [],
+        "started": None,
+        "errors": 0,
+        "warnings": 0,
+    }
     try:
         events = list(store.events.events())
     except EvidenceError as exc:
@@ -148,16 +179,18 @@ def run_summary(store: RunStore) -> dict[str, Any]:
         except (ValidationError, json.JSONDecodeError) as exc:
             summary.update(state="invalid backlog", error=validation_summary(exc, 3))
             return summary
-        summary.update(product=backlog.product_name, counts=backlog.counts(),
-                       errors=sum(f.severity == "error" for f in findings),
-                       warnings=sum(f.severity == "warning" for f in findings))
+        summary.update(
+            product=backlog.product_name,
+            counts=backlog.counts(),
+            errors=sum(f.severity == "error" for f in findings),
+            warnings=sum(f.severity == "warning" for f in findings),
+        )
         summary["state"] = "blocked" if has_errors(findings) else "ready to publish"
         manifest_path = store.path(MANIFEST_FILE)
         if manifest_path.exists():
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             created = manifest.get("created", {})
-            summary["created"] = sorted(created.values(),
-                                        key=lambda k: int(k.rsplit("-", 1)[-1]))
+            summary["created"] = sorted(created.values(), key=lambda k: int(k.rsplit("-", 1)[-1]))
             planned_total = None
             if store.path(PLAN_FILE).exists():
                 planned_total = len(store.read_json(PLAN_FILE)["issues"])

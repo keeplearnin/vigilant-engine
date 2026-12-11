@@ -61,8 +61,9 @@ class BacklogPlanner:
         on_attempt: AttemptCallback | None = None,
     ):
         if prompt_version not in prompts.PROMPTS:
-            raise ValueError(f"Unknown prompt version {prompt_version!r}; "
-                             f"choose from {sorted(prompts.PROMPTS)}.")
+            raise ValueError(
+                f"Unknown prompt version {prompt_version!r}; choose from {sorted(prompts.PROMPTS)}."
+            )
         self.prompt_version = prompt_version
         self.system_prompt = prompts.PROMPTS[prompt_version]
         self.llm = llm
@@ -73,9 +74,14 @@ class BacklogPlanner:
         self.on_attempt = on_attempt
 
     def clarify(self, brief: IdeaBrief, max_questions: int = 5) -> ClarifyingQuestions:
-        result = self._call("clarify", prompts.clarify_prompt(max_questions), QUESTIONS_SCHEMA,
-                            preamble=prompts.brief_block(brief), effort="medium",
-                            max_tokens=16000)
+        result = self._call(
+            "clarify",
+            prompts.clarify_prompt(max_questions),
+            QUESTIONS_SCHEMA,
+            preamble=prompts.brief_block(brief),
+            effort="medium",
+            max_tokens=16000,
+        )
         try:
             questions = ClarifyingQuestions.model_validate_json(result.text)
         except ValidationError as exc:
@@ -86,8 +92,13 @@ class BacklogPlanner:
     def plan(self, brief: IdeaBrief) -> PlanResult:
         calls: list[dict[str, Any]] = []
         preamble = prompts.brief_block(brief)
-        result = self._call("decompose", prompts.decompose_prompt(self.limits), BACKLOG_SCHEMA,
-                            preamble=preamble, calls=calls)
+        result = self._call(
+            "decompose",
+            prompts.decompose_prompt(self.limits),
+            BACKLOG_SCHEMA,
+            preamble=preamble,
+            calls=calls,
+        )
         backlog = self._parse(result)
         findings = lint(backlog, self.limits)
         self._record_attempt(1, backlog, findings)
@@ -98,8 +109,13 @@ class BacklogPlanner:
         while has_errors(findings) and attempts <= self.max_repairs:
             errors = [f for f in findings if f.severity == "error"]
             try:
-                result = self._call("repair", prompts.repair_prompt(backlog, errors),
-                                    BACKLOG_SCHEMA, preamble=preamble, calls=calls)
+                result = self._call(
+                    "repair",
+                    prompts.repair_prompt(backlog, errors),
+                    BACKLOG_SCHEMA,
+                    preamble=preamble,
+                    calls=calls,
+                )
                 backlog = self._parse(result)
             except (LLMError, PlannerError, anthropic.AnthropicError) as exc:
                 repair_error = f"Repair {attempts} failed: {exc}"
@@ -116,19 +132,29 @@ class BacklogPlanner:
         findings = list(findings)
         stories = backlog.counts()["stories"]
         if first_story_count and stories < SCOPE_DROP_RATIO * first_story_count:
-            findings.append(Finding(
-                "warning", "scope-reduced", "backlog",
-                f"Repairs reduced the backlog from {first_story_count} to {stories} stories; "
-                "check that nothing important was dropped."))
+            findings.append(
+                Finding(
+                    "warning",
+                    "scope-reduced",
+                    "backlog",
+                    f"Repairs reduced the backlog from {first_story_count} to {stories} stories; "
+                    "check that nothing important was dropped.",
+                )
+            )
         if chosen != attempts:
             self._emit("intake.best_attempt", {"chosen": chosen, "attempts": attempts})
-        return PlanResult(backlog=backlog, findings=findings, attempts=attempts,
-                          chosen_attempt=chosen, repair_error=repair_error, calls=calls)
+        return PlanResult(
+            backlog=backlog,
+            findings=findings,
+            attempts=attempts,
+            chosen_attempt=chosen,
+            repair_error=repair_error,
+            calls=calls,
+        )
 
     # ------------------------------------------------------------------------------
     def _record_attempt(self, attempt: int, backlog: Backlog, findings: list[Finding]) -> None:
-        self._emit("intake.lint", {"attempt": attempt,
-                                   "findings": [f.to_dict() for f in findings]})
+        self._emit("intake.lint", {"attempt": attempt, "findings": [f.to_dict() for f in findings]})
         if self.on_attempt is not None:
             self.on_attempt(attempt, backlog, findings)
 
@@ -143,8 +169,10 @@ class BacklogPlanner:
         max_tokens: int = DEFAULT_MAX_TOKENS,
         calls: list[dict[str, Any]] | None = None,
     ) -> LLMResult:
-        self._emit("model.request", {"step": step, "model": self.llm.model,
-                                     "prompt_version": self.prompt_version})
+        self._emit(
+            "model.request",
+            {"step": step, "model": self.llm.model, "prompt_version": self.prompt_version},
+        )
         try:
             result = self.llm.structured(
                 system=self.system_prompt,
@@ -155,8 +183,7 @@ class BacklogPlanner:
                 max_tokens=max_tokens,
             )
         except (LLMError, anthropic.AnthropicError) as exc:
-            self._emit("model.error", {"step": step, "error": str(exc),
-                                       "kind": type(exc).__name__})
+            self._emit("model.error", {"step": step, "error": str(exc), "kind": type(exc).__name__})
             raise
         record = {
             "step": step,

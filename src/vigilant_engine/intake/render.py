@@ -29,16 +29,25 @@ def to_markdown(backlog: Backlog, findings: list[Finding], run_id: str) -> str:
         f"Run `{run_id}` · {c['epics']} epics · {c['features']} features · "
         f"{c['stories']} stories · {c['story_points']} points",
         "",
-        "## Problem", backlog.problem_statement, "",
-        "## Vision", backlog.vision, "",
-        "## Target users", *[f"- {u}" for u in backlog.target_users], "",
+        "## Problem",
+        backlog.problem_statement,
+        "",
+        "## Vision",
+        backlog.vision,
+        "",
+        "## Target users",
+        *[f"- {u}" for u in backlog.target_users],
+        "",
     ]
 
     errors = [f for f in findings if f.severity == "error"]
     warnings = [f for f in findings if f.severity != "error"]
     out += ["## Quality gate", ""]
-    out.append("**Blocked: fix the errors below before publishing.**" if errors
-               else "**Passed.** Warnings are listed for the reviewer.")
+    out.append(
+        "**Blocked: fix the errors below before publishing.**"
+        if errors
+        else "**Passed.** Warnings are listed for the reviewer."
+    )
     out.append("")
     for f in errors + warnings:
         label = ids.get(f.ref, f.ref)
@@ -47,37 +56,55 @@ def to_markdown(backlog: Backlog, findings: list[Finding], run_id: str) -> str:
 
     for epic in backlog.epics:
         mvp = " · MVP" if epic.in_mvp else ""
-        out += [f"## {ids[epic.ref]} {epic.title}",
-                f"_Epic · {_PRIORITY[epic.priority]}{mvp}_", "",
-                epic.summary, "",
-                f"**Outcome:** {epic.business_outcome}", ""]
+        out += [
+            f"## {ids[epic.ref]} {epic.title}",
+            f"_Epic · {_PRIORITY[epic.priority]}{mvp}_",
+            "",
+            epic.summary,
+            "",
+            f"**Outcome:** {epic.business_outcome}",
+            "",
+        ]
         if epic.success_metrics:
             out += ["**Success metrics**", *[f"- {m}" for m in epic.success_metrics], ""]
         for feature in epic.features:
             pts = sum(s.story_points for s in feature.stories)
-            out += [f"### {ids[feature.ref]} {feature.title}",
-                    f"_Feature · {_PRIORITY[feature.priority]} · {pts} points_", "",
-                    feature.description, "",
-                    f"**Benefit hypothesis:** {feature.benefit_hypothesis}", ""]
+            out += [
+                f"### {ids[feature.ref]} {feature.title}",
+                f"_Feature · {_PRIORITY[feature.priority]} · {pts} points_",
+                "",
+                feature.description,
+                "",
+                f"**Benefit hypothesis:** {feature.benefit_hypothesis}",
+                "",
+            ]
             for story in feature.stories:
-                out += [f"#### {ids[story.ref]} {story.title}",
-                        f"_{story.kind.capitalize()} story · {_PRIORITY[story.priority]} · "
-                        f"{story.story_points} pts_", "",
-                        story.user_story, ""]
+                out += [
+                    f"#### {ids[story.ref]} {story.title}",
+                    f"_{story.kind.capitalize()} story · {_PRIORITY[story.priority]} · "
+                    f"{story.story_points} pts_",
+                    "",
+                    story.user_story,
+                    "",
+                ]
                 if story.description.strip():
                     out += [story.description, ""]
                 out.append("Acceptance criteria:")
-                out += [f"- **Given** {ac.given}, **when** {ac.when}, **then** {ac.then}"
-                        for ac in story.acceptance_criteria]
+                out += [
+                    f"- **Given** {ac.given}, **when** {ac.when}, **then** {ac.then}"
+                    for ac in story.acceptance_criteria
+                ]
                 if story.depends_on:
                     deps = ", ".join(ids.get(d, d) for d in story.depends_on)
                     out += ["", f"Depends on: {deps}"]
                 out.append("")
 
-    for title, items in (("Assumptions", backlog.assumptions),
-                         ("Open questions", backlog.open_questions),
-                         ("Out of scope", backlog.out_of_scope),
-                         ("Risks", backlog.risks)):
+    for title, items in (
+        ("Assumptions", backlog.assumptions),
+        ("Open questions", backlog.open_questions),
+        ("Out of scope", backlog.out_of_scope),
+        ("Risks", backlog.risks),
+    ):
         if items:
             out += [f"## {title}", *[f"- {i}" for i in items], ""]
     return "\n".join(out)

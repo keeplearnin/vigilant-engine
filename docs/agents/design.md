@@ -3,9 +3,11 @@
 Turns a reviewed delivery plan into a design by following an architecture pattern.
 This is step 3. Step 1 is [intake](idea-to-jira.md). Step 2 is the [delivery plan](delivery-plan.md).
 
-**Status:** not built. The first pattern example is
-[consent-gated notification](../../patterns/consent-gated-notification.md). There is no
-command and no model call yet.
+**Status:** the design gate, planner, and `vigilant design draft` are implemented. The
+worked record is
+[examples/designs/claim-status-updates.design.json](../../examples/designs/claim-status-updates.design.json).
+The pattern example remains
+[consent-gated notification](../../patterns/consent-gated-notification.md).
 
 ```mermaid
 flowchart LR
@@ -52,8 +54,24 @@ The backlog remains the authority for what the product does. The plan remains th
 for slice order. The pattern remains the authority for the shape. The design record is the
 binding, and a person reviews it before any implementer runs.
 
-## Out of scope until the agent is built
+## Command
 
-- A quality gate for the design record. The example is the fixture that gate should load.
-- Repair loop, run folder, and CLI.
-- Writing code or choosing a repository layout.
+```bash
+uv run vigilant design draft --run runs/<id> \
+    --pattern-file patterns/consent-gated-notification.md
+```
+
+The run must already contain a delivery plan that passes the plan gate. Exit `0` when the
+design gate passes, `2` when it blocks.
+
+## After the design
+
+[Ship](ship.md) writes the product onto a `build` branch, runs its tests, and fast-forwards
+`prod` only when verify passed on that exact commit.
+
+## Out of scope
+
+- Choosing a repository layout inside an existing product repo. The first ship step creates
+  a fresh product repository in the run folder.
+- A vendor, a database product, or a file path inside the design record. Those stay out
+  until a spike or a real repository says otherwise.

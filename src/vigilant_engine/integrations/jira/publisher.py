@@ -103,13 +103,15 @@ class PublishPlan:
 
     @property
     def digest(self) -> str:
-        return digest({
-            "project": self.project_key,
-            "mode": self.feature_mode,
-            "issue_types": self.issue_types,
-            "story_points_field": self.story_points_field,
-            "issues": [asdict(i) for i in self.issues],
-        })
+        return digest(
+            {
+                "project": self.project_key,
+                "mode": self.feature_mode,
+                "issue_types": self.issue_types,
+                "story_points_field": self.story_points_field,
+                "issues": [asdict(i) for i in self.issues],
+            }
+        )
 
 
 @dataclass
@@ -212,39 +214,61 @@ def plan_issues(backlog: Backlog, opts: PublishOptions, mode: ResolvedMode) -> l
     issues: list[PlannedIssue] = []
 
     for epic in backlog.epics:
-        issues.append(PlannedIssue(
-            local_id=ids[epic.ref], ref=epic.ref, level="epic", issue_type=opts.epic_type,
-            summary=_summary(epic.title), description=_epic_doc(epic, ids, opts.run_id),
-            labels=_dedupe(base_labels + [_label(f"moscow-{epic.priority}")]
-                           + ([_label("mvp")] if epic.in_mvp else [])),
-            parent_local_id=None,
-        ))
+        issues.append(
+            PlannedIssue(
+                local_id=ids[epic.ref],
+                ref=epic.ref,
+                level="epic",
+                issue_type=opts.epic_type,
+                summary=_summary(epic.title),
+                description=_epic_doc(epic, ids, opts.run_id),
+                labels=_dedupe(
+                    base_labels
+                    + [_label(f"moscow-{epic.priority}")]
+                    + ([_label("mvp")] if epic.in_mvp else [])
+                ),
+                parent_local_id=None,
+            )
+        )
         for feature in epic.features:
             feature_label = _label(f"feature-{feature.ref}")
             if mode == "issue-type":
-                issues.append(PlannedIssue(
-                    local_id=ids[feature.ref], ref=feature.ref, level="feature",
-                    issue_type=opts.feature_type, summary=_summary(feature.title),
-                    description=_feature_doc(feature, opts.run_id),
-                    labels=_dedupe(base_labels + [_label(f"moscow-{feature.priority}")]),
-                    parent_local_id=ids[epic.ref],
-                ))
+                issues.append(
+                    PlannedIssue(
+                        local_id=ids[feature.ref],
+                        ref=feature.ref,
+                        level="feature",
+                        issue_type=opts.feature_type,
+                        summary=_summary(feature.title),
+                        description=_feature_doc(feature, opts.run_id),
+                        labels=_dedupe(base_labels + [_label(f"moscow-{feature.priority}")]),
+                        parent_local_id=ids[epic.ref],
+                    )
+                )
             for story in feature.stories:
-                labels = base_labels + [_label(f"moscow-{story.priority}"),
-                                        _label(f"kind-{story.kind}")]
+                labels = base_labels + [
+                    _label(f"moscow-{story.priority}"),
+                    _label(f"kind-{story.kind}"),
+                ]
                 labels += [_label(x) for x in story.labels]
                 if mode == "label":
                     labels.append(feature_label)
-                issues.append(PlannedIssue(
-                    local_id=ids[story.ref], ref=story.ref, level="story",
-                    issue_type=opts.story_type, summary=_summary(story.title),
-                    description=_story_doc(story, feature, ids, titles, opts.run_id, mode),
-                    labels=_dedupe(labels),
-                    parent_local_id=ids[feature.ref] if mode == "issue-type" else ids[epic.ref],
-                    story_points=story.story_points,
-                    depends_on=[(ids[d], titles.get(d, "")) for d in story.depends_on
-                                if d in ids],
-                ))
+                issues.append(
+                    PlannedIssue(
+                        local_id=ids[story.ref],
+                        ref=story.ref,
+                        level="story",
+                        issue_type=opts.story_type,
+                        summary=_summary(story.title),
+                        description=_story_doc(story, feature, ids, titles, opts.run_id, mode),
+                        labels=_dedupe(labels),
+                        parent_local_id=ids[feature.ref] if mode == "issue-type" else ids[epic.ref],
+                        story_points=story.story_points,
+                        depends_on=[
+                            (ids[d], titles.get(d, "")) for d in story.depends_on if d in ids
+                        ],
+                    )
+                )
     return issues
 
 
@@ -267,33 +291,53 @@ def creation_order(issues: list[PlannedIssue]) -> list[PlannedIssue]:
     return epics + features + ordered
 
 
-def finalize_description(issue: PlannedIssue, keys: dict[str, str],
-                         browse_url: Callable[[str], str], run_id: str,
-                         anchor: str | None) -> dict[str, Any]:
+def finalize_description(
+    issue: PlannedIssue,
+    keys: dict[str, str],
+    browse_url: Callable[[str], str],
+    run_id: str,
+    anchor: str | None,
+) -> dict[str, Any]:
     """Swap dependency IDs for linked Jira keys and add the approval anchor."""
     doc = copy.deepcopy(issue.description)
     replacements = {
         f"{local} {title}".strip(): (keys[local], title)
-        for local, title in issue.depends_on if local in keys
+        for local, title in issue.depends_on
+        if local in keys
     }
     if replacements:
         _replace_dependency_text(doc, replacements, browse_url)
     if anchor:
-        doc["content"].append(adf.paragraph(adf.text(
-            f"Approval record {anchor} (check with: vigilant intake verify --run "
-            f"runs/{run_id} --expect-head {anchor})", italic=True)))
+        doc["content"].append(
+            adf.paragraph(
+                adf.text(
+                    f"Approval record {anchor} (check with: vigilant intake verify --run "
+                    f"runs/{run_id} --expect-head {anchor})",
+                    italic=True,
+                )
+            )
+        )
     return doc
 
 
-def _replace_dependency_text(node: Any, replacements: dict[str, tuple[str, str]],
-                             browse_url: Callable[[str], str]) -> None:
+def _replace_dependency_text(
+    node: Any, replacements: dict[str, tuple[str, str]], browse_url: Callable[[str], str]
+) -> None:
     if isinstance(node, dict):
         content = node.get("content")
-        if (node.get("type") == "paragraph" and isinstance(content, list) and len(content) == 1
-                and content[0].get("type") == "text" and content[0].get("text") in replacements):
+        if (
+            node.get("type") == "paragraph"
+            and isinstance(content, list)
+            and len(content) == 1
+            and content[0].get("type") == "text"
+            and content[0].get("text") in replacements
+        ):
             key, title = replacements[content[0]["text"]]
-            link = {"type": "text", "text": key,
-                    "marks": [{"type": "link", "attrs": {"href": browse_url(key)}}]}
+            link = {
+                "type": "text",
+                "text": key,
+                "marks": [{"type": "link", "attrs": {"href": browse_url(key)}}],
+            }
             node["content"] = [link] + ([{"type": "text", "text": f" {title}"}] if title else [])
             return
         for child in content or []:
@@ -327,16 +371,30 @@ class JiraPublisher:
         mode, warnings = resolve_feature_mode(project, opts)
         issues = plan_issues(backlog, opts, mode)
         if len(issues) > opts.max_issues:
-            raise PublishError(f"{len(issues)} issues planned; the per-run cap is "
-                               f"{opts.max_issues}. Raise --max-issues deliberately if needed.")
+            raise PublishError(
+                f"{len(issues)} issues planned; the per-run cap is "
+                f"{opts.max_issues}. Raise --max-issues deliberately if needed."
+            )
         plan = PublishPlan(
-            project_key=opts.project_key, run_id=opts.run_id, run_label=run_label(opts.run_id),
-            feature_mode=mode, issue_types=opts.issue_types(),
+            project_key=opts.project_key,
+            run_id=opts.run_id,
+            run_label=run_label(opts.run_id),
+            feature_mode=mode,
+            issue_types=opts.issue_types(),
             story_points_field=opts.story_points_field,
-            backlog_digest=digest(backlog.model_dump()), issues=issues, warnings=warnings,
+            backlog_digest=digest(backlog.model_dump()),
+            issues=issues,
+            warnings=warnings,
         )
-        self._emit("jira.planned", {"project": plan.project_key, "mode": mode,
-                                    "issues": len(issues), "plan_digest": plan.digest})
+        self._emit(
+            "jira.planned",
+            {
+                "project": plan.project_key,
+                "mode": mode,
+                "issues": len(issues),
+                "plan_digest": plan.digest,
+            },
+        )
         return plan
 
     # --- step 2: execute the approved plan --------------------------------------------------
@@ -346,8 +404,12 @@ class JiraPublisher:
         every created issue, so the run's evidence log can later be checked against Jira."""
         if self.client is None:
             raise PublishError("A Jira connection is required to publish.")
-        report = PublishReport(feature_mode=plan.feature_mode, planned=plan.issues,
-                               warnings=list(plan.warnings), dry_run=False)
+        report = PublishReport(
+            feature_mode=plan.feature_mode,
+            planned=plan.issues,
+            warnings=list(plan.warnings),
+            dry_run=False,
+        )
         manifest = self._load_manifest(plan)
         report.reconciled = self._reconcile(manifest, plan)
         keys: dict[str, str] = dict(manifest["created"])
@@ -361,8 +423,9 @@ class JiraPublisher:
                 "project": {"key": plan.project_key},
                 "issuetype": {"name": issue.issue_type},
                 "summary": issue.summary,
-                "description": finalize_description(issue, keys, self.client.browse_url,
-                                                    plan.run_id, anchor),
+                "description": finalize_description(
+                    issue, keys, self.client.browse_url, plan.run_id, anchor
+                ),
                 "labels": issue.labels,
             }
             if issue.parent_local_id:
@@ -378,8 +441,7 @@ class JiraPublisher:
                     "at": self.clock().isoformat(),
                 }
                 self._save_manifest(manifest)
-                self._emit("jira.write_uncertain", {"local_id": issue.local_id,
-                                                    "error": str(exc)})
+                self._emit("jira.write_uncertain", {"local_id": issue.local_id, "error": str(exc)})
                 raise PublishError(
                     f"Jira may or may not have created {issue.local_id} '{issue.summary}' "
                     f"({exc}). Wait a minute, then run the same command again: it will look "
@@ -389,17 +451,24 @@ class JiraPublisher:
             report.created[issue.local_id] = key
             manifest["created"][issue.local_id] = key
             self._save_manifest(manifest)
-            self._emit("jira.issue_created", {"local_id": issue.local_id, "key": key,
-                                              "type": issue.issue_type})
+            self._emit(
+                "jira.issue_created",
+                {"local_id": issue.local_id, "key": key, "type": issue.issue_type},
+            )
         return report
 
-    def publish(self, backlog: Backlog, opts: PublishOptions, *, dry_run: bool = True
-                ) -> PublishReport:
+    def publish(
+        self, backlog: Backlog, opts: PublishOptions, *, dry_run: bool = True
+    ) -> PublishReport:
         """Prepare and, unless `dry_run`, execute in one call."""
         plan = self.prepare(backlog, opts)
         if dry_run:
-            return PublishReport(feature_mode=plan.feature_mode, planned=plan.issues,
-                                 warnings=plan.warnings, dry_run=True)
+            return PublishReport(
+                feature_mode=plan.feature_mode,
+                planned=plan.issues,
+                warnings=plan.warnings,
+                dry_run=True,
+            )
         return self.execute(plan)
 
     # --- manifest ----------------------------------------------------------------------------
@@ -441,9 +510,13 @@ class JiraPublisher:
         manifest = self._read_manifest()
         if not self._started(manifest):
             return {
-                "project": plan.project_key, "run_id": plan.run_id,
-                "backlog_digest": plan.backlog_digest, "feature_mode": plan.feature_mode,
-                "issue_types": plan.issue_types, "created": {}, "uncertain": {},
+                "project": plan.project_key,
+                "run_id": plan.run_id,
+                "backlog_digest": plan.backlog_digest,
+                "feature_mode": plan.feature_mode,
+                "issue_types": plan.issue_types,
+                "created": {},
+                "uncertain": {},
             }
         assert manifest is not None
         if manifest["project"] != plan.project_key:
@@ -480,7 +553,8 @@ class JiraPublisher:
         adopted: dict[str, str] = {}
         for local_id, record in list(uncertain.items()):
             matches = [
-                i["key"] for i in found
+                i["key"]
+                for i in found
                 if i["key"] not in known
                 and i.get("fields", {}).get("summary") == record["summary"]
                 and i.get("fields", {}).get("issuetype", {}).get("name") == record["issue_type"]
@@ -513,6 +587,7 @@ class JiraPublisher:
 
 # --- Formatting helpers ----------------------------------------------------------------
 
+
 def _label(value: str) -> str:
     return re.sub(r"[^a-z0-9_.-]+", "-", value.strip().lower()).strip("-")[:255]
 
@@ -527,16 +602,25 @@ def _summary(title: str) -> str:
 
 
 def _footer(run_id: str) -> list[dict[str, Any] | None]:
-    return [adf.rule(), adf.paragraph(adf.text(
-        f"Drafted by the vigilant-engine intake agent (run {run_id}). "
-        "Review and refine before sprint planning.", italic=True))]
+    return [
+        adf.rule(),
+        adf.paragraph(
+            adf.text(
+                f"Drafted by the vigilant-engine intake agent (run {run_id}). "
+                "Review and refine before sprint planning.",
+                italic=True,
+            )
+        ),
+    ]
 
 
 def _epic_doc(epic: Epic, ids: dict[str, str], run_id: str) -> dict[str, Any]:
     return adf.doc(
         adf.paragraph(epic.summary),
-        adf.heading("Business outcome"), adf.paragraph(epic.business_outcome),
-        adf.heading("Success metrics"), adf.bullet_list(epic.success_metrics),
+        adf.heading("Business outcome"),
+        adf.paragraph(epic.business_outcome),
+        adf.heading("Success metrics"),
+        adf.bullet_list(epic.success_metrics),
         adf.heading("Features"),
         adf.bullet_list([f"{ids[f.ref]} {f.title}" for f in epic.features]),
         *_footer(run_id),
@@ -546,26 +630,45 @@ def _epic_doc(epic: Epic, ids: dict[str, str], run_id: str) -> dict[str, Any]:
 def _feature_doc(feature: Feature, run_id: str) -> dict[str, Any]:
     return adf.doc(
         adf.paragraph(feature.description),
-        adf.heading("Benefit hypothesis"), adf.paragraph(feature.benefit_hypothesis),
+        adf.heading("Benefit hypothesis"),
+        adf.paragraph(feature.benefit_hypothesis),
         *_footer(run_id),
     )
 
 
-def _story_doc(story: Story, feature: Feature, ids: dict[str, str], titles: dict[str, str],
-               run_id: str, mode: str) -> dict[str, Any]:
+def _story_doc(
+    story: Story,
+    feature: Feature,
+    ids: dict[str, str],
+    titles: dict[str, str],
+    run_id: str,
+    mode: str,
+) -> dict[str, Any]:
     criteria = [
-        adf.paragraph(adf.text("Given ", bold=True), ac.given, adf.text(", when ", bold=True),
-                      ac.when, adf.text(", then ", bold=True), ac.then)
+        adf.paragraph(
+            adf.text("Given ", bold=True),
+            ac.given,
+            adf.text(", when ", bold=True),
+            ac.when,
+            adf.text(", then ", bold=True),
+            ac.then,
+        )
         for ac in story.acceptance_criteria
     ]
     deps = [f"{ids.get(d, d)} {titles.get(d, '')}".strip() for d in story.depends_on]
     blocks = [
         adf.paragraph(adf.text(story.user_story, bold=True)),
         adf.paragraph(story.description),
-        adf.paragraph(adf.text("Estimate: ", bold=True), f"{story.story_points} story points",
-                      adf.text("  ·  Priority: ", bold=True), story.priority.capitalize(),
-                      adf.text("  ·  Kind: ", bold=True), story.kind),
-        adf.heading("Acceptance criteria"), adf.bullet_list(criteria),
+        adf.paragraph(
+            adf.text("Estimate: ", bold=True),
+            f"{story.story_points} story points",
+            adf.text("  ·  Priority: ", bold=True),
+            story.priority.capitalize(),
+            adf.text("  ·  Kind: ", bold=True),
+            story.kind,
+        ),
+        adf.heading("Acceptance criteria"),
+        adf.bullet_list(criteria),
     ]
     if deps:
         blocks += [adf.heading("Depends on"), adf.bullet_list(deps)]

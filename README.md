@@ -60,8 +60,9 @@ Enterprise deployment example: [`docs/engagements/the-hartford/`](docs/engagemen
 | Agent | Status | What it does |
 |---|---|---|
 | [Idea-to-Jira intake](docs/agents/idea-to-jira.md) | Working, Jira Cloud | Turns a product idea into reviewed epics, features and stories, then creates them in Jira after human approval |
-| [Delivery plan](docs/agents/delivery-plan.md) | Plan gate implemented | Turns that reviewed backlog into a sequenced technical plan. The gate is in code; the planner and CLI are not. |
-| [Design](docs/agents/design.md) | Pattern example only | Binds a reviewed plan to an architecture pattern. The claim-status pattern is the example. No agent yet. |
+| [Delivery plan](docs/agents/delivery-plan.md) | Planner and gate | Turns that reviewed backlog into a sequenced technical plan. |
+| [Design](docs/agents/design.md) | Planner and gate | Binds the plan to an architecture pattern. |
+| [Ship](docs/agents/ship.md) | Through prod | Implements on `build`, runs tests, and fast-forwards `prod` only after verify. |
 
 **Prefer a browser?** `uv run vigilant ui` opens a local web UI: see [docs/agents/web-ui.md](docs/agents/web-ui.md).
 
@@ -74,13 +75,17 @@ uv sync
 uv run vigilant intake plan --idea-file examples/ideas/claim-status-updates.md --interactive
 uv run vigilant intake publish --run runs/<run-id> --project CLAIMS          # dry run
 uv run vigilant intake publish --run runs/<run-id> --project CLAIMS --apply  # create issues
+uv run vigilant pipeline run \
+    --backlog-file examples/backlogs/claim-status-updates.sample.json \
+    --plan-file examples/plans/claim-status-updates.delivery-plan.json \
+    --design-file examples/designs/claim-status-updates.design.json \
+    --impl-dir examples/implementation/claim-status
 uv run pytest
 ```
 
 ## Status
 
-Architecture defined; the intake agent is implemented. The delivery plan is specified in
-[docs/agents/delivery-plan.md](docs/agents/delivery-plan.md), and its gate is in code. The
-design stage is specified in [docs/agents/design.md](docs/agents/design.md), driven by the
-pattern example. See the
+Intake, delivery planning, design, and ship-to-prod run locally. `vigilant pipeline run`
+carries the claim-status sample from the reviewed backlog onto a `prod` branch. See
+[docs/agents/ship.md](docs/agents/ship.md) and the
 [roadmap](docs/architecture/ARCHITECTURE.md#19-delivery-roadmap).
