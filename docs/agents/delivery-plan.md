@@ -261,6 +261,13 @@ Each step is reviewable on its own. Step 2 is useful before any model call exist
   does not exist yet.
 - Re-planning because Jira keys exist. The plan cites story refs, not issue keys.
 
+## What reads this plan
+
+The [design agent](design.md) reads a plan that has passed this gate, plus an architecture
+pattern. It does not add stories and it does not reorder slices. The pattern example for
+the claim-status plan is
+[consent-gated notification](../../patterns/consent-gated-notification.md).
+
 ## Open questions
 
 1. Should a human be able to mark a required story as "split by hand" and satisfy
