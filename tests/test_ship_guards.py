@@ -28,6 +28,31 @@ def test_a_commit_while_prod_is_checked_out_writes_nothing(tmp_path):
     assert not (workspace / "src" / "pkg.py").exists()
 
 
+def test_a_later_draft_removes_files_it_no_longer_returns(tmp_path):
+    workspace = tmp_path / "workspace"
+    init_product(workspace)
+    store = RunStore(tmp_path / "runs")
+    first = ImplementationDraft(
+        summary="both modules",
+        files=[
+            SourceFile(path="src/keep.py", content="KEEP = 1\n"),
+            SourceFile(path="src/drop.py", content="DROP = 1\n"),
+        ],
+    )
+    _, sha = commit_build(workspace, first, store, role="implementer")
+    assert sha
+    second = ImplementationDraft(
+        summary="keep only",
+        files=[SourceFile(path="src/keep.py", content="KEEP = 1\n")],
+    )
+    _, sha = commit_build(workspace, second, store, role="implementer")
+    assert sha
+    listed = git(workspace, "ls-files", "--", "src")
+    assert "src/keep.py" in listed.splitlines()
+    assert "src/drop.py" not in listed.splitlines()
+    assert not (workspace / "src" / "drop.py").exists()
+
+
 def test_verify_tests_the_commit_and_hides_the_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("SENTINEL_SECRET", "top-secret")
     workspace = tmp_path / "workspace"

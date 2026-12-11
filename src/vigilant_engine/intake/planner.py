@@ -17,6 +17,7 @@ from typing import Any
 import anthropic
 from pydantic import ValidationError
 
+from ..drafting.guidance import AGENT_SKILLS, with_guidance
 from ..evidence import EventLog
 from ..llm import DEFAULT_MAX_TOKENS, Effort, LLMError, LLMResult, StructuredLLM
 from . import prompts
@@ -65,7 +66,9 @@ class BacklogPlanner:
                 f"Unknown prompt version {prompt_version!r}; choose from {sorted(prompts.PROMPTS)}."
             )
         self.prompt_version = prompt_version
-        self.system_prompt = prompts.PROMPTS[prompt_version]
+        self.system_prompt = with_guidance(
+            prompts.PROMPTS[prompt_version], AGENT_SKILLS["intake"]
+        )
         self.llm = llm
         self.limits = limits or Limits()
         self.max_repairs = max_repairs

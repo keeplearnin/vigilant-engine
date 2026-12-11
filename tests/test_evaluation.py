@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from vigilant_engine.drafting.guidance import AGENT_SKILLS, with_guidance
 from vigilant_engine.intake import Backlog, BacklogPlanner, IdeaBrief, lint, prompts
 from vigilant_engine.intake.evaluation import (
     Expectation,
@@ -67,7 +68,9 @@ def test_v2_adds_quality_bar_and_keeps_v1():
 def test_planner_sends_selected_prompt(backlog_dict, version):
     llm = FakeLLM(backlog_dict)
     result = BacklogPlanner(llm, prompt_version=version).plan(IdeaBrief(idea="x"))
-    assert llm.requests[0]["system"] == prompts.PROMPTS[version]
+    assert llm.requests[0]["system"] == with_guidance(
+        prompts.PROMPTS[version], AGENT_SKILLS["intake"]
+    )
     assert result.calls[0]["prompt_version"] == version
 
 
@@ -81,7 +84,9 @@ def test_cli_records_prompt_version(tmp_path, backlog_dict):
                                       "--runs-dir", str(tmp_path)])
     llm = FakeLLM(backlog_dict)
     assert cmd_plan(args, llm=llm, out=io.StringIO()) == 0
-    assert llm.requests[0]["system"] == prompts.SYSTEM_PROMPT_V1
+    assert llm.requests[0]["system"] == with_guidance(
+        prompts.SYSTEM_PROMPT_V1, AGENT_SKILLS["intake"]
+    )
     log = next(tmp_path.iterdir()) / "events.jsonl"
     assert '"prompt_version": "v1"' in log.read_text()
 

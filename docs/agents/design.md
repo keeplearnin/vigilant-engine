@@ -8,6 +8,8 @@ worked record is
 [examples/designs/claim-status-updates.design.json](../../examples/designs/claim-status-updates.design.json).
 The pattern example remains
 [consent-gated notification](../../patterns/consent-gated-notification.md).
+This agent does not load a drafting skill. Pattern binding has no counterpart in the
+vendored pack, and the design gate stays the decision.
 
 ```mermaid
 flowchart LR

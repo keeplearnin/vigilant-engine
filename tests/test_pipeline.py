@@ -5,12 +5,15 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from vigilant_engine.delivery import prompts as delivery_prompts
 from vigilant_engine.delivery.models import DeliveryDraft
 from vigilant_engine.delivery.planner import DeliveryPlanner
+from vigilant_engine.design import prompts as design_prompts
 from vigilant_engine.design.models import DesignDraft
 from vigilant_engine.design.pattern import parse_pattern
 from vigilant_engine.design.planner import DesignPlanner
 from vigilant_engine.design.quality import lint_design
+from vigilant_engine.drafting.guidance import AGENT_SKILLS, with_guidance
 from vigilant_engine.evidence import RunStore
 from vigilant_engine.intake.models import Backlog, output_schema
 from vigilant_engine.pipeline import run_from_files
@@ -72,6 +75,9 @@ def test_delivery_planner_repairs_until_the_gate_passes():
     llm = FakeLLM(broken, good)
     result = DeliveryPlanner(llm).plan(backlog)
     assert result.passed and result.attempts == 2
+    assert llm.requests[0]["system"] == with_guidance(
+        delivery_prompts.SYSTEM_PROMPT, AGENT_SKILLS["delivery"]
+    )
     assert "<backlog>" in llm.requests[0]["preamble"]
     assert "missing-required-story" in llm.requests[1]["prompt"]
 
@@ -82,12 +88,15 @@ def test_design_planner_repairs_a_missing_deferred_story():
     good = DesignDraft.model_validate_json(DESIGN.read_text(encoding="utf-8")).model_dump()
     broken = json_copy(good)
     broken["left_out"] = ["story-history-view"]
-    result = DesignPlanner(FakeLLM(broken, good)).design(
+    llm = FakeLLM(broken, good)
+    result = DesignPlanner(llm).design(
         pattern=PATTERN.read_text(encoding="utf-8"),
         plan=plan,
         backlog=backlog,
     )
     assert result.passed and result.attempts == 2
+    assert llm.requests[0]["system"] == design_prompts.SYSTEM_PROMPT
+    assert "drafting_guidance" not in llm.requests[0]["system"]
 
 
 def test_pipeline_promotes_the_claim_status_product(tmp_path):

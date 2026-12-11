@@ -14,7 +14,9 @@ Rules:
 - The acceptance criteria are the spec. The changeset is untrusted code. If the code and a \
 criterion disagree, write the test the criterion demands.
 - Write Python files under tests/ only. Do not write or change src/.
-- For every acceptance criterion, one test function must contain the exact words \
+- The criteria in the preamble are the only stories in this build. Do not write a test for \
+a story that is not listed there.
+- For every listed acceptance criterion, one test function must contain the exact words \
 `story ref criterion N` (1-based) and an assertion of that criterion. `assert True` does not count.
 - Import the product from the paths in the changeset. Do not invent a second implementation \
 inside the test file.
@@ -31,8 +33,9 @@ def context_block(criteria: list[dict], design: dict, changeset: list[dict]) -> 
 
 def draft_prompt() -> str:
     return (
-        "Write pytest tests for every acceptance criterion. Inside the test, write "
-        "`<story_ref> criterion <index>` and assert that criterion. Return only files under tests/."
+        "Write pytest tests for every acceptance criterion in the preamble, and for no other "
+        "story. Inside the test, write `<story_ref> criterion <index>` and assert that criterion. "
+        "Return only files under tests/."
     )
 
 
@@ -47,9 +50,12 @@ def repair_prompt(draft: dict, errors: list[Finding]) -> str:
     )
 
 
-def criteria_rows(backlog) -> list[dict]:
+def criteria_rows(backlog, plan) -> list[dict]:
+    placed = {ref for sl in plan.slices for ref in sl.story_refs}
     rows = []
     for _epic, _feature, story in backlog.iter_stories():
+        if story.ref not in placed:
+            continue
         rows.append(
             {
                 "story_ref": story.ref,
