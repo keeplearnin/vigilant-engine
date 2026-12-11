@@ -78,7 +78,12 @@ def test_pipeline_promotes_the_claim_status_product(tmp_path):
     workspace = result.run_dir / "workspace"
     assert head(workspace, "prod") == result.prod_sha
     assert head(workspace, "prod") == head(workspace, "build")
-    assert RunStore.open(result.run_dir).events.verify()[0]
+    store = RunStore.open(result.run_dir)
+    assert store.events.verify()[0]
+    actors = {event["actor"] for event in store.events.events()}
+    assert "agent:implementer" in actors
+    assert "agent:test-author" in actors
+    assert "system:promotion" in actors
 
 
 def test_a_failing_product_test_does_not_move_prod(tmp_path):

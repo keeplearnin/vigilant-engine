@@ -8,8 +8,11 @@ from pathlib import Path
 IDENTITIES = {
     "control": ("system:control", "control@vigilant.local"),
     "implementer": ("agent:implementer", "implementer@vigilant.local"),
+    "test-author": ("agent:test-author", "test-author@vigilant.local"),
     "promotion": ("system:promotion", "promotion@vigilant.local"),
 }
+
+PYTEST_INI = "[pytest]\npythonpath = src\n"
 
 
 class ShipError(RuntimeError):
@@ -54,6 +57,9 @@ def init_product(workspace: Path) -> None:
         identity="control",
     )
     git(workspace, "checkout", "-b", "build")
+    (workspace / "pytest.ini").write_text(PYTEST_INI, encoding="utf-8")
+    git(workspace, "add", "--", "pytest.ini", identity="control")
+    git(workspace, "commit", "-m", "Add the pytest harness.", identity="control")
 
 
 def head(workspace: Path, ref: str) -> str:

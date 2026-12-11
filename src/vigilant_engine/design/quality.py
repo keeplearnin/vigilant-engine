@@ -160,7 +160,8 @@ def _invariants(
                             "error",
                             "deferred-story-used",
                             proof.story_ref,
-                            f"Invariant '{row.id}' cites '{proof.story_ref}', which the plan left out.",
+                            f"Invariant '{row.id}' cites '{proof.story_ref}', "
+                            "which the plan left out.",
                         )
                     )
                 continue
@@ -193,7 +194,8 @@ def _coverage(add, draft: DesignDraft, stories: dict[str, Story], placed: set[st
                         "error",
                         "uncovered-criterion",
                         ref,
-                        f"Story '{ref}' criterion {index} is in the plan and no invariant proves it.",
+                        f"Story '{ref}' criterion {index} is in the plan "
+                        "and no invariant proves it.",
                     )
                 )
 

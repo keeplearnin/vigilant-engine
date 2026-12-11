@@ -1,23 +1,24 @@
 # Ship: implement, verify, promote
 
-Takes a design that passed its gate and puts the product on a `prod` branch. This is the
-last step of the local lifecycle. The implementer commits only to `build`. The promotion
-step is the only code that moves `prod`.
+Takes a design that passed its gate and puts the product on a `prod` branch. The develop
+agent and the test agent commit only on `build`. The promotion step is the only code that
+moves `prod`.
 
 **Status:** implemented for a product workspace created inside the run folder.
 
 ```mermaid
 flowchart LR
-    D[Design passed] --> I[Implementer commits on build]
-    I --> V[pytest on that commit]
+    D[Design passed] --> I[Develop agent<br/>src/ on build]
+    I --> T[Test agent<br/>tests/ on build]
+    T --> V[pytest on that commit]
     V -- pass --> P[Fast-forward prod]
     V -- fail --> X([Prod stays put])
 ```
 
 ## Rules
 
-- Paths may be `src/**/*.py`, `tests/**/*.py`, and `pytest.ini`. Anything else is blocked
-  before the commit.
+- The develop agent may write `src/**/*.py`. The test agent may write `tests/**/*.py`.
+  The control plane adds `pytest.ini`. Anything else is blocked before the commit.
 - Verify runs pytest on a clean `build` commit. A dirty tree fails closed.
 - Promote fast-forwards `prod` only when the verify record says pass and its commit is
   still the tip of `build`. A later commit requires verify again.

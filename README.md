@@ -62,7 +62,9 @@ Enterprise deployment example: [`docs/engagements/the-hartford/`](docs/engagemen
 | [Idea-to-Jira intake](docs/agents/idea-to-jira.md) | Working, Jira Cloud | Turns a product idea into reviewed epics, features and stories, then creates them in Jira after human approval |
 | [Delivery plan](docs/agents/delivery-plan.md) | Planner and gate | Turns that reviewed backlog into a sequenced technical plan. |
 | [Design](docs/agents/design.md) | Planner and gate | Binds the plan to an architecture pattern. |
-| [Ship](docs/agents/ship.md) | Through prod | Implements on `build`, runs tests, and fast-forwards `prod` only after verify. |
+| [Develop](docs/agents/develop.md) | Implementer | Writes `src/` from the design and commits it on `build`. |
+| [Test](docs/agents/test-author.md) | Test author | Writes `tests/` from the acceptance criteria and commits them on `build`. |
+| [Ship](docs/agents/ship.md) | Through prod | Runs pytest, and fast-forwards `prod` only after verify. |
 
 **Prefer a browser?** `uv run vigilant ui` opens a local web UI: see [docs/agents/web-ui.md](docs/agents/web-ui.md).
 

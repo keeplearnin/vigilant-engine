@@ -169,6 +169,18 @@ def build_parser() -> argparse.ArgumentParser:
     ddraft.add_argument("--pattern-file", type=Path, required=True)
     _model_flags(ddraft)
 
+    develop = sub.add_parser("develop", help="Write product source from a reviewed design")
+    develop_cmds = develop.add_subparsers(dest="command", required=True)
+    dev = develop_cmds.add_parser("draft", help="Draft src/ and commit it on build")
+    dev.add_argument("--run", type=Path, required=True)
+    _model_flags(dev)
+
+    test_agent = sub.add_parser("test", help="Write pytest from the acceptance criteria")
+    test_cmds = test_agent.add_subparsers(dest="command", required=True)
+    tdraft = test_cmds.add_parser("draft", help="Draft tests/ and commit them on build")
+    tdraft.add_argument("--run", type=Path, required=True)
+    _model_flags(tdraft)
+
     pipe = sub.add_parser("pipeline", help="Carry a backlog through to the prod branch")
     pipe_cmds = pipe.add_subparsers(dest="command", required=True)
     prun = pipe_cmds.add_parser("run", help="Apply reviewed files, verify, and promote")
@@ -617,6 +629,112 @@ def cmd_design_draft(
     return EXIT_OK if result.passed else EXIT_BLOCKED
 
 
+def _reviewed_run(args: argparse.Namespace, out: TextIO):
+    """Load a run whose plan and design both passed. Returns None when the caller should stop."""
+    from ..delivery.service import load_delivery
+    from ..design.service import load_design
+
+    try:
+        store = RunStore.open(args.run)
+        raw = store.path("backlog.json").read_text(encoding="utf-8")
+        backlog = Backlog.model_validate_json(raw)
+        plan, plan_findings = load_delivery(store, backlog)
+        design, design_findings = load_design(store, backlog, plan)
+    except (FileNotFoundError, ValidationError, json.JSONDecodeError) as exc:
+        print(f"Cannot read the run: {exc}", file=out)
+        return EXIT_ERROR
+    if has_errors(plan_findings) or has_errors(design_findings):
+        print("Blocked: the plan or the design does not pass its gate.", file=out)
+        return EXIT_BLOCKED
+    return store, backlog, plan, design
+
+
+def _llm_or_none(args, llm, out) -> StructuredLLM | None:
+    if llm is not None:
+        return llm
+    try:
+        return ClaudeLLM(provider=args.provider, model=args.model, aws_region=args.aws_region)
+    except (LLMError, anthropic.AnthropicError) as exc:
+        print(f"Cannot reach Claude: {exc}", file=out)
+        return None
+
+
+def cmd_develop(
+    args: argparse.Namespace, *, llm: StructuredLLM | None = None, out: TextIO = sys.stdout
+) -> int:
+    from ..develop.planner import DevelopPlanner, PlannerError
+    from ..ship.implement import commit_build
+    from ..ship.workspace import init_product
+
+    loaded = _reviewed_run(args, out)
+    if isinstance(loaded, int):
+        return loaded
+    store, backlog, plan, design = loaded
+    model = _llm_or_none(args, llm, out)
+    if model is None:
+        return EXIT_ERROR
+
+    def save_attempt(attempt: int, draft, _findings) -> None:
+        store.write_json(f"attempts/develop-{attempt}.json", draft.model_dump())
+
+    planner = DevelopPlanner(
+        model, effort=args.effort, events=store.events, on_attempt=save_attempt
+    )
+    try:
+        result = planner.draft(backlog=backlog, plan=plan, design=design)
+    except (LLMError, PlannerError, anthropic.AnthropicError) as exc:
+        print(f"Develop failed: {exc}", file=out)
+        return EXIT_ERROR
+    if not result.passed:
+        print("Blocked: the source is outside src/.", file=out)
+        return EXIT_BLOCKED
+    workspace = store.path("workspace")
+    if not (workspace / ".git").exists():
+        init_product(workspace)
+    _findings, sha = commit_build(workspace, result.draft, store, role="implementer")
+    print(f"Source commit: {sha}", file=out)
+    print("Next: vigilant test draft --run", store.dir, file=out)
+    return EXIT_OK if sha else EXIT_BLOCKED
+
+
+def cmd_test(
+    args: argparse.Namespace, *, llm: StructuredLLM | None = None, out: TextIO = sys.stdout
+) -> int:
+    from ..ship.implement import commit_build, read_source
+    from ..test_author.planner import PlannerError, TestAuthor
+
+    loaded = _reviewed_run(args, out)
+    if isinstance(loaded, int):
+        return loaded
+    store, backlog, plan, design = loaded
+    workspace = store.path("workspace")
+    changeset = read_source(workspace) if workspace.is_dir() else []
+    if not changeset:
+        print("Blocked: run the develop agent before the test agent.", file=out)
+        return EXIT_BLOCKED
+    model = _llm_or_none(args, llm, out)
+    if model is None:
+        return EXIT_ERROR
+
+    def save_attempt(attempt: int, draft, _findings) -> None:
+        store.write_json(f"attempts/test-{attempt}.json", draft.model_dump())
+
+    author = TestAuthor(model, effort=args.effort, events=store.events, on_attempt=save_attempt)
+    try:
+        result = author.author(backlog=backlog, plan=plan, design=design, changeset=changeset)
+    except (LLMError, PlannerError, anthropic.AnthropicError) as exc:
+        print(f"Test author failed: {exc}", file=out)
+        return EXIT_ERROR
+    if not result.passed:
+        print("Blocked: tests must live under tests/ and name every planned story.", file=out)
+        return EXIT_BLOCKED
+    _findings, sha = commit_build(
+        workspace, result.draft, store, role="test-author", backlog=backlog, plan=plan
+    )
+    print(f"Test commit: {sha}", file=out)
+    return EXIT_OK if sha else EXIT_BLOCKED
+
+
 def cmd_pipeline(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
     from ..pipeline import run_from_files
 
@@ -670,6 +788,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_delivery_plan(args)
         if args.area == "design":
             return cmd_design_draft(args)
+        if args.area == "develop":
+            return cmd_develop(args)
+        if args.area == "test":
+            return cmd_test(args)
         if args.area == "pipeline":
             return cmd_pipeline(args)
         print(f"Unknown command {args.area}.", file=sys.stderr)
