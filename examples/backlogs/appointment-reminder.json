@@ -1,0 +1,80 @@
+{
+  "product_name": "Appointment reminder",
+  "problem_statement": "People miss booked visits because nobody tells them, in the way they agreed to, that the visit is set.",
+  "vision": "A person who books a visit gets one plain reminder on the channel they chose, or no reminder at all.",
+  "target_users": ["Patients booking a visit"],
+  "epics": [
+    {
+      "ref": "epic-reminders",
+      "title": "Visit reminders",
+      "summary": "Tell a person about a booked visit on the channel they chose.",
+      "business_outcome": "Fewer missed visits among people who asked to be reminded.",
+      "success_metrics": ["Missed visits down for patients who opted in"],
+      "priority": "must",
+      "in_mvp": true,
+      "features": [
+        {
+          "ref": "feat-reminder",
+          "title": "One reminder when a visit is booked",
+          "description": "Offer text, email, or no reminder, then send one plain message naming the time and the place.",
+          "benefit_hypothesis": "If the reminder follows the person's choice, they will arrive without a second call.",
+          "priority": "must",
+          "stories": [
+            {
+              "ref": "story-reminder",
+              "title": "Remind the person on the channel they chose",
+              "kind": "user",
+              "user_story": "As a patient, I want to choose how I am reminded of a booked visit, so that I am contacted only in the way I agreed to.",
+              "description": "At booking, offer text, email, or no reminder, with nothing pre-selected. Send one plain reminder within 15 minutes, or send nothing when they chose none.",
+              "acceptance_criteria": [
+                {
+                  "given": "a visit is being booked",
+                  "when": "the person reaches the reminder step",
+                  "then": "they can choose text, email or no reminder, and nothing is pre-selected"
+                },
+                {
+                  "given": "a visit has been booked",
+                  "when": "the booking is saved",
+                  "then": "a reminder is sent only on the chosen channel within 15 minutes, naming the time and the place, and nothing is sent when they chose none"
+                }
+              ],
+              "story_points": 3,
+              "priority": "must",
+              "depends_on": [],
+              "labels": ["consent"]
+            },
+            {
+              "ref": "story-calendar",
+              "title": "Add the visit to a calendar",
+              "kind": "user",
+              "user_story": "As a patient, I want the visit on my calendar, so that I can see it without opening the reminder.",
+              "description": "A later slice can add the booked visit to the person's calendar.",
+              "acceptance_criteria": [
+                {
+                  "given": "a person asked for a calendar entry",
+                  "when": "the visit is booked",
+                  "then": "the visit appears on their calendar with the time and the place"
+                },
+                {
+                  "given": "a person did not ask for a calendar entry",
+                  "when": "the visit is booked",
+                  "then": "no calendar entry is created"
+                }
+              ],
+              "story_points": 3,
+              "priority": "could",
+              "depends_on": ["story-reminder"],
+              "labels": ["later"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    "The scheduling system emits a booking event with the time it was saved"
+  ],
+  "open_questions": [],
+  "out_of_scope": ["Two-way chat with the clinic"],
+  "risks": ["A reminder sent after the visit is no longer useful"]
+}

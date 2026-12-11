@@ -1,0 +1,48 @@
+{
+  "summary": "One slice: record the reminder choice, then send or suppress the visit reminder from that choice.",
+  "components": [
+    {
+      "ref": "comp-choice-store",
+      "name": "Reminder choice",
+      "responsibility": "Stores the channel the person chose for this visit, and nothing until they choose.",
+      "kind": "data"
+    },
+    {
+      "ref": "comp-reminder",
+      "name": "Visit reminder",
+      "responsibility": "Sends one plain reminder on the chosen channel, or records that nothing was sent.",
+      "kind": "service"
+    }
+  ],
+  "slices": [
+    {
+      "ref": "slice-reminder",
+      "title": "Remind on the chosen channel",
+      "intent": "No reminder goes out until the person has chosen a channel, including no reminder.",
+      "story_refs": ["story-reminder"],
+      "proves": [
+        {
+          "story_ref": "story-reminder",
+          "criterion_index": 1,
+          "proof": "The reminder step offers text, email, and no reminder, with nothing pre-selected."
+        },
+        {
+          "story_ref": "story-reminder",
+          "criterion_index": 2,
+          "proof": "A saved booking sends one reminder on the chosen channel within 15 minutes, or nothing when they chose none."
+        }
+      ],
+      "depends_on": [],
+      "components": ["comp-choice-store", "comp-reminder"],
+      "test_strategy": "Test the choice step and the send-or-suppress outcome against the story criteria, with a fixed clock.",
+      "risk_notes": ["Measure the 15 minutes from the booking time, not from when a worker happens to run."]
+    }
+  ],
+  "assumptions": ["The scheduling system emits a booking event with an occurred-at time."],
+  "open_questions": [],
+  "out_of_scope": ["story-calendar"],
+  "definition_of_done": [
+    "Both acceptance criteria of story-reminder have tests.",
+    "No reminder is sent before a choice is stored."
+  ]
+}
