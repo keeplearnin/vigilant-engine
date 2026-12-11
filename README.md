@@ -87,4 +87,6 @@ The same pipeline command promotes the appointment reminder. Swap the backlog, p
 
 The running engine is the lifecycle above: gates, a hash-chained log, a `build` branch the agents commit on, and a `prod` branch only promotion can move.
 
+How that lifecycle lines up with [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), and which four skills we vendored, is the [page](one-pager/index.html) and the [article](one-pager/article.html).
+
 [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) is the larger design. It describes a LangGraph orchestrator, risk tiers, policy-as-code, a repair agent, signed attestations, and a sandbox with no network. Those are recorded in [`docs/adr/`](docs/adr/). The Hartford engagement notes are in [`docs/engagements/the-hartford/`](docs/engagements/the-hartford/).
