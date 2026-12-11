@@ -60,6 +60,7 @@ Enterprise deployment example: [`docs/engagements/the-hartford/`](docs/engagemen
 | Agent | Status | What it does |
 |---|---|---|
 | [Idea-to-Jira intake](docs/agents/idea-to-jira.md) | Working, Jira Cloud | Turns a product idea into reviewed epics, features and stories, then creates them in Jira after human approval |
+| [Delivery plan](docs/agents/delivery-plan.md) | Specified, not built | Turns that reviewed backlog into a sequenced technical plan. No code, no Jira. |
 
 **Prefer a browser?** `uv run vigilant ui` opens a local web UI: see [docs/agents/web-ui.md](docs/agents/web-ui.md).
 
@@ -75,5 +76,7 @@ uv run pytest
 
 ## Status
 
-Architecture defined; the first agent (intake) is implemented. See the
+Architecture defined; the intake agent is implemented. The next stage, a delivery plan
+from a reviewed backlog, is specified in
+[docs/agents/delivery-plan.md](docs/agents/delivery-plan.md). See the
 [roadmap](docs/architecture/ARCHITECTURE.md#19-delivery-roadmap).
