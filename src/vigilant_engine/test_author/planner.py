@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from vigilant_engine.delivery.models import DeliveryDraft
 from vigilant_engine.design.models import DesignDraft
+from vigilant_engine.drafting.guidance import AGENT_SKILLS, with_guidance
 from vigilant_engine.evidence import EventLog
 from vigilant_engine.intake.models import Backlog, output_schema
 from vigilant_engine.intake.quality import Finding, has_errors
@@ -122,7 +123,7 @@ class TestAuthor:
         self._emit("model.request", {"step": step, "model": self.llm.model})
         try:
             result = self.llm.structured(
-                system=prompts.SYSTEM_PROMPT,
+                system=with_guidance(prompts.SYSTEM_PROMPT, AGENT_SKILLS["test-author"]),
                 preamble=preamble,
                 prompt=prompt,
                 schema=SCHEMA,

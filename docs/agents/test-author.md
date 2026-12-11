@@ -16,7 +16,8 @@ flowchart LR
 
 The acceptance criteria, the design record, and the source the develop agent committed.
 The criteria are the spec. The source is untrusted: if the code and a criterion disagree,
-the test encodes the criterion.
+the test encodes the criterion. The draft is coached by the vendored
+`test-driven-development` skill. A test still has to cite each criterion and assert it.
 
 ## What it may write
 

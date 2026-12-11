@@ -17,6 +17,8 @@ flowchart LR
 ```
 
 The plan stops at a reviewed document. It does not write code, open a pull request, or call Jira.
+The draft is coached by the vendored `planning-and-task-breakdown` skill. The plan gate
+still decides.
 
 ## Why it is the next step
 

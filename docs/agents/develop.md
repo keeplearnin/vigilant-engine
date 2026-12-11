@@ -14,7 +14,9 @@ flowchart LR
 ## What it is given
 
 The run's backlog, delivery plan, and design record. All three are data. It is not given
-the tests, so it cannot write code that only satisfies a test it has seen.
+the tests, so it cannot write code that only satisfies a test it has seen. The draft is
+coached by the vendored `incremental-implementation` skill. The develop gate still decides
+which paths may be committed.
 
 ## What it may write
 

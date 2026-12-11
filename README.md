@@ -72,6 +72,8 @@ Writing context for the agent: [context guidelines](docs/agents/context-guidelin
 
 Architecture patterns for the design agent live in [`patterns/`](patterns/). The worked example is [consent-gated notification](patterns/consent-gated-notification.md).
 
+The intake, delivery, develop, and test agents draft with skills vendored from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) at commit `57d90c8`. The skills coach the draft. The gates still decide.
+
 ```bash
 uv sync
 uv run vigilant intake plan --idea-file examples/ideas/claim-status-updates.md --interactive

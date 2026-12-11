@@ -25,7 +25,7 @@ The engine's own rules apply to its first agent:
 
 | Rule | How this agent follows it |
 |---|---|
-| Deterministic authority | Claude drafts. A deterministic quality gate decides whether the backlog can be published. |
+| Deterministic authority | Claude drafts. A deterministic quality gate decides whether the backlog can be published. The draft is coached by the vendored `spec-driven-development` skill. The skill cannot change the JSON contract or the gate. |
 | Least privilege | Claude never holds Jira credentials or calls Jira. Code creates the issues from a validated schema. |
 | Untrusted by default | The idea text is wrapped in `<idea>` tags and the system prompt treats it as data. |
 | Human in the loop | Publishing is a dry run unless `--apply` is given, and `--apply` asks you to type the project key. |

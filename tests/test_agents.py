@@ -9,6 +9,7 @@ from vigilant_engine.delivery.models import DeliveryDraft
 from vigilant_engine.design.models import DesignDraft
 from vigilant_engine.develop.planner import DevelopPlanner
 from vigilant_engine.develop.prompts import SYSTEM_PROMPT as DEVELOP_PROMPT
+from vigilant_engine.drafting.guidance import AGENT_SKILLS, with_guidance
 from vigilant_engine.intake.models import Backlog
 from vigilant_engine.ship.implement import drafts_from_dir
 from vigilant_engine.ship.models import ImplementationDraft
@@ -59,6 +60,7 @@ def test_develop_agent_repairs_until_it_writes_only_source():
     assert result.passed and result.attempts == 2
     assert "def test_" not in llm.requests[0]["preamble"]
     assert "Do not write tests" in DEVELOP_PROMPT
+    assert llm.requests[0]["system"] == with_guidance(DEVELOP_PROMPT, AGENT_SKILLS["develop"])
     assert "path-out-of-scope" in llm.requests[1]["prompt"]
 
 
@@ -82,6 +84,7 @@ def test_test_agent_repairs_until_every_story_is_named():
     assert "<changeset>" in llm.requests[0]["preamble"]
     assert "ConsentStore" in llm.requests[0]["preamble"]
     assert "acceptance criteria are the spec" in TEST_PROMPT
+    assert llm.requests[0]["system"] == with_guidance(TEST_PROMPT, AGENT_SKILLS["test-author"])
     assert "criterion-not-tested" in llm.requests[1]["prompt"]
     assert "story-send-alert criterion 1" in llm.requests[1]["prompt"]
 
