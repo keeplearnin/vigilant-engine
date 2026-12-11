@@ -60,7 +60,7 @@ Enterprise deployment example: [`docs/engagements/the-hartford/`](docs/engagemen
 | Agent | Status | What it does |
 |---|---|---|
 | [Idea-to-Jira intake](docs/agents/idea-to-jira.md) | Working, Jira Cloud | Turns a product idea into reviewed epics, features and stories, then creates them in Jira after human approval |
-| [Delivery plan](docs/agents/delivery-plan.md) | Specified, not built | Turns that reviewed backlog into a sequenced technical plan. No code, no Jira. |
+| [Delivery plan](docs/agents/delivery-plan.md) | Plan gate implemented | Turns that reviewed backlog into a sequenced technical plan. The gate is in code; the planner and CLI are not. |
 
 **Prefer a browser?** `uv run vigilant ui` opens a local web UI: see [docs/agents/web-ui.md](docs/agents/web-ui.md).
 

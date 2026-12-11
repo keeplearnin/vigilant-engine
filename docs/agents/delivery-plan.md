@@ -3,8 +3,8 @@
 Turns a reviewed backlog of **epics → features → stories** into a sequenced technical plan.
 This is step 2 of the spec-driven lifecycle. Step 1 is the [idea-to-Jira intake agent](idea-to-jira.md).
 
-**Status:** specified, not built. This document is the contract for the implementation. It does
-not add a runtime command yet.
+**Status:** the plan gate is implemented in `src/vigilant_engine/delivery/`. The planner,
+review markdown, service, and CLI are not built yet, so there is still no runtime command.
 
 ```mermaid
 flowchart LR
@@ -232,8 +232,9 @@ No network. A fake `StructuredLLM` returns fixture JSON, as the intake tests do.
 | Import boundary | `delivery` does not import `vigilant_engine.integrations` |
 | Schema subset | `output_schema(DeliveryDraft)` passes the same check as `Backlog` |
 
-A hand-written `delivery-plan.json` for the sample backlog is the fixture. The eval harness is
-not part of this step. Add a delivery case to `evals/` only after the gate is stable.
+The hand-written plan for the sample backlog is
+`examples/plans/claim-status-updates.delivery-plan.json`, and the gate tests load it. The eval
+harness is not part of this step. Add a delivery case to `evals/` only after the gate is stable.
 
 ## Build order
 
