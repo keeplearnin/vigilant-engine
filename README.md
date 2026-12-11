@@ -60,10 +60,14 @@ Enterprise deployment example: [`docs/engagements/the-hartford/`](docs/engagemen
 | Agent | Status | What it does |
 |---|---|---|
 | [Idea-to-Jira intake](docs/agents/idea-to-jira.md) | Working, Jira Cloud | Turns a product idea into reviewed epics, features and stories, then creates them in Jira after human approval |
+| [Delivery plan](docs/agents/delivery-plan.md) | Plan gate implemented | Turns that reviewed backlog into a sequenced technical plan. The gate is in code; the planner and CLI are not. |
+| [Design](docs/agents/design.md) | Pattern example only | Binds a reviewed plan to an architecture pattern. The claim-status pattern is the example. No agent yet. |
 
 **Prefer a browser?** `uv run vigilant ui` opens a local web UI: see [docs/agents/web-ui.md](docs/agents/web-ui.md).
 
 Writing context for the agent: [context guidelines](docs/agents/context-guidelines.md) · templates in `standards/TEMPLATE.md` and `examples/context/TEMPLATE.md`.
+
+Architecture patterns for the design agent live in [`patterns/`](patterns/). The worked example is [consent-gated notification](patterns/consent-gated-notification.md).
 
 ```bash
 uv sync
@@ -75,5 +79,8 @@ uv run pytest
 
 ## Status
 
-Architecture defined; the first agent (intake) is implemented. See the
+Architecture defined; the intake agent is implemented. The delivery plan is specified in
+[docs/agents/delivery-plan.md](docs/agents/delivery-plan.md), and its gate is in code. The
+design stage is specified in [docs/agents/design.md](docs/agents/design.md), driven by the
+pattern example. See the
 [roadmap](docs/architecture/ARCHITECTURE.md#19-delivery-roadmap).

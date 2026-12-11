@@ -1,7 +1,8 @@
 # Idea-to-Jira intake agent
 
 Turns a product idea into a reviewed backlog of **epics → features → stories** and creates
-it in Jira. This is the **Intake** stage of the vigilant-engine lifecycle.
+it in Jira. This is step 1 of the spec-driven lifecycle. Step 2, which turns that backlog
+into a sequenced technical plan, is specified in [delivery-plan.md](delivery-plan.md).
 
 ```mermaid
 flowchart LR

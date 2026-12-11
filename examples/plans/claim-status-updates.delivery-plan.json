@@ -1,0 +1,95 @@
+{
+  "summary": "Ship proactive claim updates in two slices: record consent, then send the stage-change alert that depends on it.",
+  "components": [
+    {
+      "ref": "comp-consent-store",
+      "name": "Consent store",
+      "responsibility": "Stores the claimant's channel choice, the time it was made, and where it was captured.",
+      "kind": "data"
+    },
+    {
+      "ref": "comp-alert-sender",
+      "name": "Stage alert sender",
+      "responsibility": "Sends the stage-change message on the channel the claimant chose, and not at all when they declined.",
+      "kind": "service"
+    }
+  ],
+  "slices": [
+    {
+      "ref": "slice-consent",
+      "title": "Record contact preference and consent",
+      "intent": "No message can be sent until the claimant has chosen a channel, including the choice of no updates.",
+      "story_refs": [
+        "story-consent"
+      ],
+      "proves": [
+        {
+          "story_ref": "story-consent",
+          "criterion_index": 1,
+          "proof": "The contact step offers text, email, and no updates, with nothing pre-selected."
+        },
+        {
+          "story_ref": "story-consent",
+          "criterion_index": 2,
+          "proof": "A stage change for a claimant who chose no updates sends nothing and writes the decision."
+        },
+        {
+          "story_ref": "story-consent",
+          "criterion_index": 3,
+          "proof": "Saving a new preference keeps the old and new values with timestamps and applies the new choice to the next message."
+        }
+      ],
+      "depends_on": [],
+      "components": [
+        "comp-consent-store"
+      ],
+      "test_strategy": "Test the three consent outcomes against the story's acceptance criteria, including the audit record.",
+      "risk_notes": [
+        "A missing timestamp on the consent record would leave the audit incomplete."
+      ]
+    },
+    {
+      "ref": "slice-stage-alert",
+      "title": "Send the stage-change alert",
+      "intent": "After consent is recorded, a claimant who opted in hears about a stage change in plain language.",
+      "story_refs": [
+        "story-send-alert"
+      ],
+      "proves": [
+        {
+          "story_ref": "story-send-alert",
+          "criterion_index": 1,
+          "proof": "An opted-in claimant receives the adjuster-assigned text within 15 minutes, naming the stage and the next step."
+        },
+        {
+          "story_ref": "story-send-alert",
+          "criterion_index": 2,
+          "proof": "Each template is checked at or below grade 6 and contains no internal jargon before it can be sent."
+        }
+      ],
+      "depends_on": [
+        "slice-consent"
+      ],
+      "components": [
+        "comp-consent-store",
+        "comp-alert-sender"
+      ],
+      "test_strategy": "Test the send path with a fixed clock and a readability check on the template.",
+      "risk_notes": [
+        "Stage data in the legacy claims system may lag, so the 15 minutes should be measured from the event time."
+      ]
+    }
+  ],
+  "assumptions": [
+    "The claims system emits a stage-change event the alert sender can consume."
+  ],
+  "open_questions": [],
+  "out_of_scope": [
+    "story-history-view",
+    "story-delivery-spike"
+  ],
+  "definition_of_done": [
+    "Every acceptance criterion cited by a slice has a test that fails if the behaviour is missing.",
+    "No message is sent before a consent choice is stored."
+  ]
+}
