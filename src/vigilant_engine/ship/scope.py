@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import PurePosixPath
 
 from vigilant_engine.delivery.models import DeliveryDraft
@@ -9,6 +10,13 @@ from vigilant_engine.intake.models import Backlog
 from vigilant_engine.intake.quality import Finding
 
 from .models import ImplementationDraft
+
+_FUNCTION = re.compile(r"(?=^def )", re.M)
+_ASSERT = re.compile(r"(?m)^\s*assert\s+(.+)$")
+_TAUTOLOGY = re.compile(
+    r"^(?:not\s+)?(?:True|False|None|0|1)"
+    r"(?:\s*(?:==|!=|is|is not)\s*(?:not\s+)?(?:True|False|None|0|1))?$"
+)
 
 MAX_FILE_BYTES = 100_000
 
@@ -23,26 +31,78 @@ def lint_develop(draft: ImplementationDraft) -> list[Finding]:
 
 
 def lint_tests(draft: ImplementationDraft, backlog: Backlog, plan: DeliveryDraft) -> list[Finding]:
-    """Tests may live only under tests/, and every planned story must be named in one."""
+    """Every planned acceptance criterion needs a test that asserts it, not a tautology."""
     findings = _files(draft, root="tests")
-    body = "\n".join(f.content for f in draft.files)
-    if "def test_" not in body:
+    stories = {story.ref: story for _, _, story in backlog.iter_stories()}
+    proved, vacuous = _criterion_coverage(draft)
+    if "def test_" not in "\n".join(source.content for source in draft.files):
         findings.append(
             Finding("error", "no-tests", "test", "The test agent wrote no pytest functions.")
         )
-    known = {story.ref for _, _, story in backlog.iter_stories()}
-    placed = {ref for sl in plan.slices for ref in sl.story_refs if ref in known}
+    placed = {ref for sl in plan.slices for ref in sl.story_refs if ref in stories}
     for ref in sorted(placed):
-        if ref not in body:
-            findings.append(
-                Finding(
-                    "error",
-                    "story-not-tested",
-                    ref,
-                    f"Story '{ref}' is in the plan and no test names it.",
+        story = stories[ref]
+        for index in range(1, len(story.acceptance_criteria) + 1):
+            key = (ref, index)
+            if key in proved:
+                continue
+            if key in vacuous:
+                findings.append(
+                    Finding(
+                        "error",
+                        "vacuous-assert",
+                        ref,
+                        f"Story '{ref}' criterion {index} is named in a test whose only "
+                        "assertion is a constant.",
+                    )
                 )
-            )
+            else:
+                findings.append(
+                    Finding(
+                        "error",
+                        "criterion-not-tested",
+                        ref,
+                        f"Story '{ref}' criterion {index} needs a test that contains "
+                        f"'{ref} criterion {index}' and asserts that criterion.",
+                    )
+                )
     return findings
+
+
+def _criterion_coverage(
+    draft: ImplementationDraft,
+) -> tuple[set[tuple[str, int]], set[tuple[str, int]]]:
+    proved: set[tuple[str, int]] = set()
+    vacuous: set[tuple[str, int]] = set()
+    for source in draft.files:
+        for func in _functions(source.content):
+            if not func.startswith("def test_"):
+                continue
+            cited = _cited(func)
+            if _real_assert(func):
+                proved.update(cited)
+            else:
+                vacuous.update(cited)
+    return proved, vacuous
+
+
+def _functions(content: str) -> list[str]:
+    return [part for part in _FUNCTION.split(content) if part.startswith("def ")]
+
+
+def _cited(func: str) -> set[tuple[str, int]]:
+    found: set[tuple[str, int]] = set()
+    for ref, index in re.findall(r"\b([A-Za-z0-9_-]+)\s+criterion\s+(\d+)\b", func):
+        found.add((ref, int(index)))
+    return found
+
+
+def _real_assert(func: str) -> bool:
+    expressions = []
+    for raw in _ASSERT.findall(func):
+        expr = raw.split(",", 1)[0].strip()
+        expressions.append(expr)
+    return any(expr and _TAUTOLOGY.fullmatch(expr) is None for expr in expressions)
 
 
 def has_errors(findings: list[Finding]) -> bool:

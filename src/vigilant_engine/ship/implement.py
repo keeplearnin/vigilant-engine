@@ -7,10 +7,11 @@ from pathlib import Path
 from vigilant_engine.delivery.models import DeliveryDraft
 from vigilant_engine.evidence import RunStore
 from vigilant_engine.intake.models import Backlog
+from vigilant_engine.intake.quality import Finding
 
 from .models import ImplementationDraft, SourceFile
 from .scope import has_errors, lint_develop, lint_tests
-from .workspace import git, head
+from .workspace import current_branch, git, head
 
 COPY_SUFFIXES = {".py"}
 ROLES = {
@@ -76,6 +77,15 @@ def commit_build(
         if backlog is None or plan is None:
             raise RuntimeError("The test agent commit needs the backlog and the plan.")
         findings = lint_tests(draft, backlog, plan)
+    if current_branch(workspace) != "build":
+        findings.append(
+            Finding(
+                "error",
+                "not-on-build",
+                role,
+                "Agents commit only on the build branch. Nothing was written.",
+            )
+        )
     if has_errors(findings):
         store.events.append(
             blocked, actor=actor, payload={"findings": [f.to_dict() for f in findings]}

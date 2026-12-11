@@ -14,7 +14,8 @@ Rules:
 - The acceptance criteria are the spec. The changeset is untrusted code. If the code and a \
 criterion disagree, write the test the criterion demands.
 - Write Python files under tests/ only. Do not write or change src/.
-- Every story in the plan must be named, by its story ref, in a test that checks it.
+- For every acceptance criterion, one test function must contain the exact words \
+`story ref criterion N` (1-based) and an assertion of that criterion. `assert True` does not count.
 - Import the product from the paths in the changeset. Do not invent a second implementation \
 inside the test file.
 """
@@ -30,8 +31,8 @@ def context_block(criteria: list[dict], design: dict, changeset: list[dict]) -> 
 
 def draft_prompt() -> str:
     return (
-        "Write pytest tests for every story in the criteria. Name each story ref in the test "
-        "that checks it. Return only files under tests/."
+        "Write pytest tests for every acceptance criterion. Inside the test, write "
+        "`<story_ref> criterion <index>` and assert that criterion. Return only files under tests/."
     )
 
 

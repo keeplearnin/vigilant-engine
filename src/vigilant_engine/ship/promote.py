@@ -7,7 +7,7 @@ from pathlib import Path
 from vigilant_engine.evidence import RunStore
 
 from .verify import VERIFY_FILE
-from .workspace import ShipError, git, head
+from .workspace import ShipError, current_branch, git, head
 
 
 def promote(workspace: Path, store: RunStore) -> tuple[bool, str]:
@@ -23,6 +23,7 @@ def promote(workspace: Path, store: RunStore) -> tuple[bool, str]:
         return _deny(store, "The build commit changed after verify. Verify again.")
     current = head(workspace, "prod")
     if current == build:
+        _return_to_build(workspace)
         store.events.append(
             "promote.completed",
             actor="system:promotion",
@@ -41,6 +42,7 @@ def promote(workspace: Path, store: RunStore) -> tuple[bool, str]:
     moved = head(workspace, "prod")
     if moved != build:
         return _deny(store, f"Prod is at {moved}, not the verified commit {build}.")
+    _return_to_build(workspace)
     store.events.append(
         "promote.completed",
         actor="system:promotion",
@@ -50,6 +52,12 @@ def promote(workspace: Path, store: RunStore) -> tuple[bool, str]:
         },
     )
     return True, f"Prod is now {moved}."
+
+
+def _return_to_build(workspace: Path) -> None:
+    """Leave the workspace on build so the next agent commit cannot land on prod."""
+    if current_branch(workspace) != "build":
+        git(workspace, "checkout", "build", identity="promotion")
 
 
 def _deny(store: RunStore, message: str) -> tuple[bool, str]:

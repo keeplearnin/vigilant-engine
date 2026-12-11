@@ -8,12 +8,13 @@ from pathlib import Path
 from vigilant_engine.delivery.models import DeliveryDraft
 from vigilant_engine.delivery.planner import DeliveryPlanner
 from vigilant_engine.design.models import DesignDraft
+from vigilant_engine.design.pattern import parse_pattern
 from vigilant_engine.design.planner import DesignPlanner
 from vigilant_engine.design.quality import lint_design
 from vigilant_engine.evidence import RunStore
 from vigilant_engine.intake.models import Backlog, output_schema
 from vigilant_engine.pipeline import run_from_files
-from vigilant_engine.ship.workspace import head
+from vigilant_engine.ship.workspace import current_branch, head
 
 from .conftest import FakeLLM
 
@@ -21,6 +22,7 @@ ROOT = Path(__file__).parents[1]
 BACKLOG = ROOT / "examples" / "backlogs" / "claim-status-updates.sample.json"
 PLAN = ROOT / "examples" / "plans" / "claim-status-updates.delivery-plan.json"
 DESIGN = ROOT / "examples" / "designs" / "claim-status-updates.design.json"
+PATTERN = ROOT / "patterns" / "consent-gated-notification.md"
 IMPL = ROOT / "examples" / "implementation" / "claim-status"
 
 
@@ -36,7 +38,25 @@ def test_example_design_passes_the_gate():
     backlog = Backlog.model_validate_json(BACKLOG.read_text(encoding="utf-8"))
     plan = DeliveryDraft.model_validate_json(PLAN.read_text(encoding="utf-8"))
     design = DesignDraft.model_validate_json(DESIGN.read_text(encoding="utf-8"))
-    assert [f for f in lint_design(design, backlog, plan) if f.severity == "error"] == []
+    pattern = PATTERN.read_text(encoding="utf-8")
+    assert parse_pattern(pattern) is not None
+    assert [f for f in lint_design(design, backlog, plan, pattern) if f.severity == "error"] == []
+
+
+def test_design_gate_rejects_a_missing_invariant_and_a_vendor():
+    backlog = Backlog.model_validate_json(BACKLOG.read_text(encoding="utf-8"))
+    plan = DeliveryDraft.model_validate_json(PLAN.read_text(encoding="utf-8"))
+    pattern = PATTERN.read_text(encoding="utf-8")
+    design = DesignDraft.model_validate_json(DESIGN.read_text(encoding="utf-8"))
+    dropped = design.model_copy(deep=True)
+    dropped.invariants = [row for row in dropped.invariants if row.id != "N7"]
+    assert any(f.rule == "missing-invariant" for f in lint_design(dropped, backlog, plan, pattern))
+    leaked = design.model_copy(deep=True)
+    leaked.assumptions = [*leaked.assumptions, "Store the choice in postgres."]
+    assert any(f.rule == "solution-leak" for f in lint_design(leaked, backlog, plan, pattern))
+    unseamed = design.model_copy(deep=True)
+    unseamed.seams = ["No deferred story is named here."]
+    assert any(f.rule == "seam-missing" for f in lint_design(unseamed, backlog, plan, pattern))
 
 
 def test_delivery_planner_repairs_until_the_gate_passes():
@@ -59,7 +79,7 @@ def test_design_planner_repairs_a_missing_deferred_story():
     broken = json_copy(good)
     broken["left_out"] = ["story-history-view"]
     result = DesignPlanner(FakeLLM(broken, good)).design(
-        pattern="pattern text",
+        pattern=PATTERN.read_text(encoding="utf-8"),
         plan=plan,
         backlog=backlog,
     )
@@ -72,12 +92,14 @@ def test_pipeline_promotes_the_claim_status_product(tmp_path):
         backlog_file=BACKLOG,
         plan_file=PLAN,
         design_file=DESIGN,
+        pattern_file=PATTERN,
         impl_dir=IMPL,
     )
     assert result.status == "promoted", result.message
     workspace = result.run_dir / "workspace"
     assert head(workspace, "prod") == result.prod_sha
     assert head(workspace, "prod") == head(workspace, "build")
+    assert current_branch(workspace) == "build"
     store = RunStore.open(result.run_dir)
     assert store.events.verify()[0]
     actors = {event["actor"] for event in store.events.events()}
@@ -99,6 +121,7 @@ def test_a_failing_product_test_does_not_move_prod(tmp_path):
         backlog_file=BACKLOG,
         plan_file=PLAN,
         design_file=DESIGN,
+        pattern_file=PATTERN,
         impl_dir=broken,
     )
     assert result.status == "blocked"

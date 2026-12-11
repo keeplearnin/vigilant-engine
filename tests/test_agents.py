@@ -44,7 +44,8 @@ def test_develop_gate_rejects_tests_and_test_gate_rejects_source():
         files=[{"path": "tests/test_one.py", "content": "def test_only():\n    assert True\n"}],
     )
     rules = {f.rule for f in lint_tests(missing, backlog, plan)}
-    assert "story-not-tested" in rules
+    assert "criterion-not-tested" in rules
+    assert "vacuous-assert" not in rules
 
 
 def test_develop_agent_repairs_until_it_writes_only_source():
@@ -81,8 +82,26 @@ def test_test_agent_repairs_until_every_story_is_named():
     assert "<changeset>" in llm.requests[0]["preamble"]
     assert "ConsentStore" in llm.requests[0]["preamble"]
     assert "acceptance criteria are the spec" in TEST_PROMPT
-    assert "story-not-tested" in llm.requests[1]["prompt"]
-    assert "story-send-alert" in llm.requests[1]["prompt"]
+    assert "criterion-not-tested" in llm.requests[1]["prompt"]
+    assert "story-send-alert criterion 1" in llm.requests[1]["prompt"]
+
+
+def test_a_constant_assert_does_not_prove_a_criterion():
+    backlog, plan, _design, _source, _tests = _loaded()
+    named = ImplementationDraft(
+        summary="thin",
+        files=[
+            {
+                "path": "tests/test_thin.py",
+                "content": (
+                    'def test_named():\n    """story-consent criterion 1"""\n    assert True\n'
+                ),
+            }
+        ],
+    )
+    rules = {f.rule for f in lint_tests(named, backlog, plan)}
+    assert "vacuous-assert" in rules
+    assert "criterion-not-tested" in rules
 
 
 def test_reviewed_files_round_trip_through_both_gates():

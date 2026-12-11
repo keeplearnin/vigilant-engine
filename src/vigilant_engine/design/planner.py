@@ -65,7 +65,7 @@ class DesignPlanner:
         preamble = prompts.context_block(pattern, plan.model_dump(), backlog.model_dump())
         result = self._call("draft", prompts.draft_prompt(), preamble=preamble, calls=calls)
         draft = self._parse(result)
-        findings = lint_design(draft, backlog, plan)
+        findings = lint_design(draft, backlog, plan, pattern)
         self._record(1, draft, findings)
         best = (1, draft, findings)
         attempts, repair_error = 1, None
@@ -84,7 +84,7 @@ class DesignPlanner:
                 self._emit("design.repair_failed", {"attempt": attempts + 1, "error": str(exc)})
                 break
             attempts += 1
-            findings = lint_design(draft, backlog, plan)
+            findings = lint_design(draft, backlog, plan, pattern)
             self._record(attempts, draft, findings)
             if _errors(findings) <= _errors(best[2]):
                 best = (attempts, draft, findings)

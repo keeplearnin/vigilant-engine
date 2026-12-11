@@ -81,6 +81,7 @@ uv run vigilant pipeline run \
     --backlog-file examples/backlogs/claim-status-updates.sample.json \
     --plan-file examples/plans/claim-status-updates.delivery-plan.json \
     --design-file examples/designs/claim-status-updates.design.json \
+    --pattern-file patterns/consent-gated-notification.md \
     --impl-dir examples/implementation/claim-status
 uv run pytest
 ```

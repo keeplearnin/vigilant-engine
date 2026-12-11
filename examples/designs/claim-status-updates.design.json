@@ -89,10 +89,12 @@
   ],
   "collaborations": [
     "Capture writes the choice and sends nothing.",
-    "Notify reads the current choice and either suppresses or sends the approved template."
+    "Notify reads the current choice and either suppresses or sends the approved template.",
+    "Change of mind keeps the previous choice and applies the new one on the next Notify."
   ],
   "data_notes": [
     "Choice keeps the channel, the time, the source, and the previous choice.",
+    "Event keeps who changed, what changed, and the occurred-at time.",
     "Decision keeps the outcome, channel, template, and times, and not the contact address."
   ],
   "left_out": ["story-history-view", "story-delivery-spike"],
@@ -100,6 +102,7 @@
     "The claims system emits a stage-change event with an occurred-at time."
   ],
   "seams": [
-    "The decision record is the seam for story-history-view. History can list decisions later without sending again."
+    "The decision record is the seam for story-history-view. History can list decisions later without sending again.",
+    "story-delivery-spike stays a spike. Its seam is a written recommendation, not a sender."
   ]
 }

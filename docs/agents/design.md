@@ -51,8 +51,19 @@ the pattern file, so a reviewer can see the target before the agent exists:
 - Vendor names, schemas, and file paths stay out until a spike or a repository says otherwise.
 
 The backlog remains the authority for what the product does. The plan remains the authority
-for slice order. The pattern remains the authority for the shape. The design record is the
-binding, and a person reviews it before any implementer runs.
+for slice order. The pattern remains the authority for the shape. The design gate reads the
+pattern file and blocks unless the record does all of the following:
+
+- Names that pattern and version.
+- Binds every participant. A plan component must already be on the cited slice. A component
+  that is not in the plan needs a reason.
+- Lists every invariant. Each one either proves a story criterion by ref and index, or
+  explains the gap. Every criterion of every story in the plan is proved by some invariant.
+- Names every collaboration and every data record from the pattern.
+- Lists deferred stories in `left_out` and names each one in a seam.
+- Contains no vendor name and no file path.
+
+The design record is the binding, and a person reviews it before any implementer runs.
 
 ## Command
 

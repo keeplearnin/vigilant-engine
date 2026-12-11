@@ -18,7 +18,11 @@ empty and say why in reason.
 the story ref and a 1-based criterion index.
 - An invariant with an empty proves list is a gap. The note must say what is missing. \
 Do not invent an acceptance criterion to hide the gap.
-- Stories the plan left out go in left_out by their refs. Do not cite them from invariants.
+- Bind every participant and every invariant id from the pattern. Name each collaboration \
+and each data record using the pattern's names.
+- A component from the plan must be one the cited slice already lists.
+- Stories the plan left out go in left_out and in seams, by their refs. Do not cite them \
+from invariants.
 - Do not name a vendor, a database product, or a file path.
 - Record assumptions the backlog does not state. Do not state them as facts.
 """

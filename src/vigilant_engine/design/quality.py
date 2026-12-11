@@ -14,11 +14,20 @@ from vigilant_engine.intake.models import Backlog, Story
 from vigilant_engine.intake.quality import Finding
 
 from .models import DesignDraft
+from .pattern import parse_pattern
 
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+_PATH = re.compile(r"(?:^|[\s`'\"]|\\b)(?:src|tests)/|[\w.-]+\.(?:py|sql|json|ya?ml)\b", re.I)
+_VENDOR = re.compile(
+    r"\b(?:postgres(?:ql)?|kafka|twilio|salesforce|snowflake|mongodb|redis|mysql|oracle|"
+    r"dynamodb|elasticsearch|rabbitmq)\b",
+    re.I,
+)
 
 
-def lint_design(draft: DesignDraft, backlog: Backlog, plan: DeliveryDraft) -> list[Finding]:
+def lint_design(
+    draft: DesignDraft, backlog: Backlog, plan: DeliveryDraft, pattern: str
+) -> list[Finding]:
     plan_errors = [f for f in lint_plan(plan, backlog) if f.severity == "error"]
     if plan_errors:
         rules = ", ".join(sorted({f.rule for f in plan_errors}))
@@ -38,19 +47,36 @@ def lint_design(draft: DesignDraft, backlog: Backlog, plan: DeliveryDraft) -> li
     slices = {sl.ref for sl in plan.slices}
     placed = {ref for sl in plan.slices for ref in sl.story_refs}
 
-    if not draft.pattern_name.strip() or not draft.pattern_version.strip():
+    shape = parse_pattern(pattern)
+    if shape is None:
+        return [
+            Finding(
+                "error",
+                "pattern-unreadable",
+                "pattern",
+                "The pattern file has no name, version, participants, or invariants.",
+            )
+        ]
+    if draft.pattern_name.strip() != shape.name or draft.pattern_version.strip() != shape.version:
         add(
             Finding(
                 "error",
-                "unnamed-pattern",
+                "pattern-identity",
                 "design",
-                "The design must name the pattern and its version.",
+                f"The design must name {shape.name} {shape.version}.",
             )
         )
-    _participants(add, draft, components, slices)
-    _invariants(add, draft, stories, components, placed)
+    slice_components = {sl.ref: set(sl.components) for sl in plan.slices}
+    _participants(add, draft, components, slices, slice_components, shape.participants)
+    _invariants(add, draft, stories, components, placed, shape.invariants)
     _coverage(add, draft, stories, placed)
     _left_out(add, draft, stories, placed)
+    _named(
+        add, draft.collaborations, shape.collaborations, "collaboration-missing", "collaboration"
+    )
+    _named(add, draft.data_notes, shape.records, "data-missing", "data record")
+    _seams(add, draft, stories, placed)
+    _solution_leak(add, draft)
     return findings
 
 
@@ -58,7 +84,14 @@ def has_errors(findings: list[Finding]) -> bool:
     return any(f.severity == "error" for f in findings)
 
 
-def _participants(add, draft: DesignDraft, components: set[str], slices: set[str]) -> None:
+def _participants(
+    add,
+    draft: DesignDraft,
+    components: set[str],
+    slices: set[str],
+    slice_components: dict[str, set[str]],
+    required: tuple[str, ...],
+) -> None:
     seen: set[str] = set()
     for row in draft.participants:
         if not row.participant.strip():
@@ -85,13 +118,23 @@ def _participants(add, draft: DesignDraft, components: set[str], slices: set[str
             )
         if row.component_ref:
             if row.component_ref not in components:
+                if not row.reason.strip():
+                    add(
+                        Finding(
+                            "error",
+                            "new-component",
+                            row.participant,
+                            f"Component '{row.component_ref}' is not in the plan. "
+                            "Say why the plan's components cannot hold this participant.",
+                        )
+                    )
+            elif row.component_ref not in slice_components.get(row.slice_ref, set()):
                 add(
                     Finding(
                         "error",
-                        "unknown-component",
+                        "component-not-on-slice",
                         row.participant,
-                        f"Participant '{row.participant}' cites component '{row.component_ref}', "
-                        "which is not in the plan.",
+                        f"Slice '{row.slice_ref}' does not include '{row.component_ref}'.",
                     )
                 )
         elif not row.reason.strip():
@@ -103,6 +146,26 @@ def _participants(add, draft: DesignDraft, components: set[str], slices: set[str
                     f"Participant '{row.participant}' has no plan component and no reason.",
                 )
             )
+    for ref in required:
+        if ref not in seen:
+            add(
+                Finding(
+                    "error",
+                    "missing-participant",
+                    ref,
+                    f"The pattern requires participant '{ref}'.",
+                )
+            )
+    for ref in seen:
+        if ref not in required:
+            add(
+                Finding(
+                    "error",
+                    "unknown-participant",
+                    ref,
+                    f"Participant '{ref}' is not in the pattern.",
+                )
+            )
 
 
 def _invariants(
@@ -111,6 +174,7 @@ def _invariants(
     stories: dict[str, Story],
     components: set[str],
     placed: set[str],
+    required: tuple[str, ...],
 ) -> None:
     seen: set[str] = set()
     for row in draft.invariants:
@@ -176,6 +240,26 @@ def _invariants(
                         f"criterion {proof.criterion_index}, which that story does not have.",
                     )
                 )
+    for ref in required:
+        if ref not in seen:
+            add(
+                Finding(
+                    "error",
+                    "missing-invariant",
+                    ref,
+                    f"The pattern requires invariant '{ref}'.",
+                )
+            )
+    for ref in seen:
+        if ref not in required:
+            add(
+                Finding(
+                    "error",
+                    "unknown-invariant",
+                    ref,
+                    f"Invariant '{ref}' is not in the pattern.",
+                )
+            )
 
 
 def _coverage(add, draft: DesignDraft, stories: dict[str, Story], placed: set[str]) -> None:
@@ -213,3 +297,52 @@ def _left_out(add, draft: DesignDraft, stories: dict[str, Story], placed: set[st
                     f"Story '{ref}' is not in the plan and is not listed as left out.",
                 )
             )
+
+
+def _named(add, texts: list[str], required: tuple[str, ...], rule: str, kind: str) -> None:
+    blob = "\n".join(texts)
+    for name in required:
+        if name not in blob:
+            add(
+                Finding(
+                    "error",
+                    rule,
+                    name,
+                    f"The pattern's {kind} '{name}' is not named in the design.",
+                )
+            )
+
+
+def _seams(add, draft: DesignDraft, stories: dict[str, Story], placed: set[str]) -> None:
+    for ref in stories:
+        if ref in placed:
+            continue
+        if not any(ref in _TOKEN.findall(item) for item in draft.seams):
+            add(
+                Finding(
+                    "error",
+                    "seam-missing",
+                    ref,
+                    f"Story '{ref}' is deferred and no seam names how it can be added later.",
+                )
+            )
+
+
+def _solution_leak(add, draft: DesignDraft) -> None:
+    chunks = [draft.summary, draft.pattern_name, *draft.collaborations, *draft.data_notes]
+    chunks.extend(draft.left_out)
+    chunks.extend(draft.assumptions)
+    chunks.extend(draft.seams)
+    chunks.extend(row.reason for row in draft.participants)
+    chunks.extend(row.note for row in draft.invariants)
+    for chunk in chunks:
+        if _PATH.search(chunk) or _VENDOR.search(chunk):
+            add(
+                Finding(
+                    "error",
+                    "solution-leak",
+                    "design",
+                    "The design names a file path or a vendor. Those stay out of the record.",
+                )
+            )
+            return

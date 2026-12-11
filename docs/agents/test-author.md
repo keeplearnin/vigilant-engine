@@ -20,8 +20,9 @@ the test encodes the criterion.
 
 ## What it may write
 
-`tests/**/*.py` only. Every story the plan placed in a slice must be named, by its story
-ref, in a test. A source path is rejected before the commit.
+`tests/**/*.py` only. Every acceptance criterion of every story in the plan must appear,
+inside a test function, as `<story-ref> criterion <index>`. That function must assert the
+criterion. `assert True` does not count. A source path is rejected before the commit.
 
 ## Command
 

@@ -19,7 +19,10 @@ flowchart LR
 
 - The develop agent may write `src/**/*.py`. The test agent may write `tests/**/*.py`.
   The control plane adds `pytest.ini`. Anything else is blocked before the commit.
-- Verify runs pytest on a clean `build` commit. A dirty tree fails closed.
+- Agents commit only when the workspace is on `build`. A commit is refused while `prod`
+  is checked out, and promotion checks `build` back out when it finishes.
+- Verify exports that `build` commit to a temporary directory with no `.git` and runs
+  pytest there. The user environment is not passed in. Uncommitted files are not tested.
 - Promote fast-forwards `prod` only when the verify record says pass and its commit is
   still the tip of `build`. A later commit requires verify again.
 - A failing test does not move `prod`.
@@ -33,6 +36,7 @@ uv run vigilant pipeline run \
     --backlog-file examples/backlogs/claim-status-updates.sample.json \
     --plan-file examples/plans/claim-status-updates.delivery-plan.json \
     --design-file examples/designs/claim-status-updates.design.json \
+    --pattern-file patterns/consent-gated-notification.md \
     --impl-dir examples/implementation/claim-status
 ```
 

@@ -187,6 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     prun.add_argument("--backlog-file", type=Path, required=True)
     prun.add_argument("--plan-file", type=Path, required=True)
     prun.add_argument("--design-file", type=Path, required=True)
+    prun.add_argument("--pattern-file", type=Path, required=True)
     prun.add_argument("--impl-dir", type=Path, required=True)
     prun.add_argument("--runs-dir", type=Path, default=Path("runs"))
     return parser
@@ -624,7 +625,13 @@ def cmd_design_draft(
     except (LLMError, PlannerError, anthropic.AnthropicError) as exc:
         print(f"Design failed: {exc}", file=out)
         return EXIT_ERROR
-    save_design(store, result, plan=plan, pattern_digest=digest(pattern.encode()))
+    save_design(
+        store,
+        result,
+        plan=plan,
+        pattern_text=pattern,
+        pattern_digest=digest(pattern.encode()),
+    )
     print(f"Review: {store.path('design.md')}", file=out)
     return EXIT_OK if result.passed else EXIT_BLOCKED
 
@@ -726,7 +733,10 @@ def cmd_test(
         print(f"Test author failed: {exc}", file=out)
         return EXIT_ERROR
     if not result.passed:
-        print("Blocked: tests must live under tests/ and name every planned story.", file=out)
+        print(
+            "Blocked: every planned criterion needs a real assertion under tests/.",
+            file=out,
+        )
         return EXIT_BLOCKED
     _findings, sha = commit_build(
         workspace, result.draft, store, role="test-author", backlog=backlog, plan=plan
@@ -743,6 +753,7 @@ def cmd_pipeline(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
             (args.backlog_file, "backlog file"),
             (args.plan_file, "plan file"),
             (args.design_file, "design file"),
+            (args.pattern_file, "pattern file"),
         ):
             read_text_file(path, what)
         if not args.impl_dir.is_dir():
@@ -756,6 +767,7 @@ def cmd_pipeline(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
             backlog_file=args.backlog_file,
             plan_file=args.plan_file,
             design_file=args.design_file,
+            pattern_file=args.pattern_file,
             impl_dir=args.impl_dir,
         )
     except (ValidationError, json.JSONDecodeError) as exc:

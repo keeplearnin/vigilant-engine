@@ -66,5 +66,5 @@ def head(workspace: Path, ref: str) -> str:
     return git(workspace, "rev-parse", ref)
 
 
-def porcelain(workspace: Path) -> str:
-    return git(workspace, "status", "--porcelain")
+def current_branch(workspace: Path) -> str:
+    return git(workspace, "rev-parse", "--abbrev-ref", "HEAD")

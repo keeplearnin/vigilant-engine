@@ -41,6 +41,7 @@ def run_from_files(
     backlog_file: Path,
     plan_file: Path,
     design_file: Path,
+    pattern_file: Path,
     impl_dir: Path,
 ) -> PipelineResult:
     backlog = Backlog.model_validate_json(backlog_file.read_text(encoding="utf-8"))
@@ -75,13 +76,15 @@ def run_from_files(
     if plan_has_errors(plan_findings):
         return _blocked(store, "The delivery plan fails the plan gate.")
 
+    pattern_text = pattern_file.read_text(encoding="utf-8")
     design = DesignDraft.model_validate_json(design_file.read_text(encoding="utf-8"))
-    design_findings = lint_design(design, backlog, plan)
+    design_findings = lint_design(design, backlog, plan, pattern_text)
     save_design(
         store,
         DesignResult(draft=design, findings=design_findings, attempts=1, calls=[]),
         plan=plan,
-        pattern_digest=digest({"name": design.pattern_name, "version": design.pattern_version}),
+        pattern_text=pattern_text,
+        pattern_digest=digest(pattern_text.encode()),
     )
     if any(f.severity == "error" for f in design_findings):
         return _blocked(store, "The design record fails the design gate.")

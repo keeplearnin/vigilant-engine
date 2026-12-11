@@ -17,8 +17,14 @@ DESIGN_FILE = "design.json"
 
 
 def save_design(
-    store: RunStore, result: DesignResult, *, plan: DeliveryDraft, pattern_digest: str
+    store: RunStore,
+    result: DesignResult,
+    *,
+    plan: DeliveryDraft,
+    pattern_text: str,
+    pattern_digest: str,
 ) -> str:
+    store.write_text("pattern.md", pattern_text)
     saved = result.draft.model_dump()
     saved["plan_digest"] = digest(plan.model_dump())
     saved["pattern_digest"] = pattern_digest
@@ -45,7 +51,9 @@ def load_design(store: RunStore, backlog: Backlog, plan: DeliveryDraft):
     stamped = data.pop("plan_digest", "")
     data.pop("pattern_digest", None)
     draft = DesignDraft.model_validate(data)
-    findings = lint_design(draft, backlog, plan)
+    pattern_path = store.path("pattern.md")
+    pattern = pattern_path.read_text(encoding="utf-8") if pattern_path.exists() else ""
+    findings = lint_design(draft, backlog, plan, pattern)
     if stamped != digest(plan.model_dump()):
         from vigilant_engine.intake.quality import Finding
 
