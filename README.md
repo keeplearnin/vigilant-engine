@@ -1,96 +1,90 @@
 # vigilant-engine
 
-> **Governed multi-agent control plane driving autonomous software delivery, continuous verification, and lifecycle guardrails.**
+A local control plane for spec-driven delivery. Agents draft the backlog, the plan, the design, the source, and the tests. Deterministic gates decide whether any of that can move forward. Only promotion fast-forwards a `prod` branch, and only after pytest passes on the recorded commit.
 
-`vigilant-engine` is a local-first, deterministic execution framework for governing autonomous developer agents across the enterprise Software Development Lifecycle (SDLC). Built on **Python 3.12** and **LangGraph**, it enforces a strict dual-plane architecture: active execution agents run alongside an uncompromised **Vigilance Layer** that performs static policy checks, AST analysis, security scanning, and human-in-the-loop (HITL) approval gating before any code modification hits production branches.
+Python 3.12. The target design, including pieces this build does not run yet, is in [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md).
 
----
-
-## Key Features
-
-* **Dual-Plane Separation:** Decouples creative agent execution (planning, writing code, generating tests) from deterministic governance enforcement.
-* **Deterministic Guardrails:** Inline evaluation loops using static analysis, security scanners, and pytest verification suites.
-* **Stateful Orchestration:** Explicit, auditable state machine powered by LangGraph with full event-tracing capabilities.
-* **MCP & Local Tooling Integration:** Native support for Model Context Protocol (MCP) servers, AST parsers, Git workflows, and CLI environments (`uv`).
-* **CI/CD & HITL Approval Gates:** Configurable policy thresholds that automatically trigger manual human reviews for high-risk operations.
-
----
-
-## Architectural Control Plane Overview
-
-`vigilant-engine` operates on a dual-plane architecture designed to prevent unmonitored agent drift or unverified execution loops.
+## What runs
 
 ```mermaid
 flowchart LR
-    T([Task]) --> C[Change Contract<br/>scope + acceptance criteria]
-    C --> EP
-    subgraph EP[Execution Plane — agents, sandboxed, untrusted]
-      P[Planner] --> I[Implementer + Test Author] --> R[Repair]
-    end
-    EP -- changeset @ SHA --> VP
-    subgraph VP[Vigilance Plane — deterministic, authoritative]
-      G[Gates G0–G5<br/>scope · lint · types · SAST · secrets · supply chain · tests] --> K[Risk Engine] --> O[Policy Engine<br/>OPA/Rego]
-    end
-    VP -- fail + budget left --> R
-    O -- R0/R1 allow --> PR[Promotion Service<br/>signed PR]
-    O -- R2/R3 --> H{{Human approval<br/>quorum by risk}} --> PR
-    O -- R4 deny --> X([Rejected])
-    EP & VP & H & PR --> E[(Evidence Plane<br/>hash-chained log · attestations · SBOM)]
+    I[Intake] --> P[Delivery plan]
+    P --> D[Design]
+    D --> V[Develop on build]
+    V --> T[Test on build]
+    T --> Y[pytest on that commit]
+    Y -- pass --> R[Fast-forward prod]
+    Y -- fail --> X([prod stays put])
 ```
 
-| Plane | Role | Trust |
+| Step | Command | What the gate requires |
 |---|---|---|
-| **Control** | Orchestrates the lifecycle (LangGraph), budgets, approvals, promotion | Trusted, holds no code-writing logic |
-| **Execution** | Planner, Implementer, Test Author, Repair, Critic agents in ephemeral sandboxes | Untrusted — never has push rights |
-| **Vigilance** | Deterministic gates, risk scoring, policy-as-code decisions | Authoritative — LLM review can only raise risk |
-| **Evidence** | Append-only hash-chained events, signed attestations, evidence bundles, OTel | System of record for audit and replay |
+| [Intake](docs/agents/idea-to-jira.md) | `vigilant intake plan` | A structured backlog: user stories, acceptance criteria, points, and priorities. Claude drafts. The lint decides. |
+| Jira | `vigilant intake publish` | A dry run, then the project key typed back, before any issue is created. |
+| [Delivery plan](docs/agents/delivery-plan.md) | `vigilant delivery plan` | Every required story in one slice. Every placed criterion proved. No note that waives a gate. |
+| [Design](docs/agents/design.md) | `vigilant design draft` | The plan bound to an architecture pattern: every participant, invariant, collaboration, and data record, and a seam for each deferred story. |
+| [Develop](docs/agents/develop.md) | `vigilant develop draft` | Python under `src/` only, committed on `build`. A commit on `prod` is refused. |
+| [Test](docs/agents/test-author.md) | `vigilant test draft` | Python under `tests/` only, for stories the plan placed. Each criterion is named in a test that really asserts it. |
+| [Ship](docs/agents/ship.md) | `vigilant pipeline run` | Pytest runs against an export of the `build` commit, with no `.git` directory and without the user environment. `prod` fast-forwards only when that record matches the commit. |
 
-**Core invariants:** separation of duties (agents never promote their own code) · fail closed ·
-declared scope per change · least privilege with short-lived capabilities · agents can never edit the
-guardrails · every action is evidence · bounded autonomy · deterministic replay.
+Each run folder holds a hash-chained `events.jsonl`. `vigilant intake verify --run <dir>` checks the chain. The idea, the backlog, the plan, and the design are data to the next agent. They are not instructions.
 
-📐 Full design: [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) ·
-Decisions: [`docs/adr/`](docs/adr/) ·
-Enterprise deployment example: [`docs/engagements/the-hartford/`](docs/engagements/the-hartford/)
+Intake, delivery, develop, and test draft with skills vendored from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) at commit `57d90c8` (MIT). The skill coaches the draft. The gate still decides. The design agent follows the pattern file instead of a skill.
 
----
+## Examples
 
-## Agents
+Both examples use the [consent-gated notification](patterns/consent-gated-notification.md) pattern.
 
-| Agent | Status | What it does |
-|---|---|---|
-| [Idea-to-Jira intake](docs/agents/idea-to-jira.md) | Working, Jira Cloud | Turns a product idea into reviewed epics, features and stories, then creates them in Jira after human approval |
-| [Delivery plan](docs/agents/delivery-plan.md) | Planner and gate | Turns that reviewed backlog into a sequenced technical plan. |
-| [Design](docs/agents/design.md) | Planner and gate | Binds the plan to an architecture pattern. |
-| [Develop](docs/agents/develop.md) | Implementer | Writes `src/` from the design and commits it on `build`. |
-| [Test](docs/agents/test-author.md) | Test author | Writes `tests/` from the acceptance criteria and commits them on `build`. |
-| [Ship](docs/agents/ship.md) | Through prod | Runs pytest, and fast-forwards `prod` only after verify. |
+| Spec | What it covers |
+|---|---|
+| [Claim status](examples/backlogs/claim-status-updates.sample.json) | A person chooses how they hear about a claim, including no message. One slice sends the alert. A history view and a delivery spike stay deferred. |
+| [Appointment reminder](examples/backlogs/appointment-reminder.json) | A booked visit offers text, email, or no reminder, with nothing pre-selected. One reminder goes out on the chosen channel within 15 minutes and names the time and the place. Adding the visit to a calendar stays deferred. |
 
-**Prefer a browser?** `uv run vigilant ui` opens a local web UI: see [docs/agents/web-ui.md](docs/agents/web-ui.md).
+The reviewed plan, design, and implementation for each spec are under `examples/plans/`, `examples/designs/`, and `examples/implementation/`.
 
-Writing context for the agent: [context guidelines](docs/agents/context-guidelines.md) · templates in `standards/TEMPLATE.md` and `examples/context/TEMPLATE.md`.
+A live run of the appointment reminder also went through the agents: intake import, Jira publish after the project key was confirmed, develop, and test. Verify passed and `prod` fast-forwarded. The first test draft had covered the deferred calendar story, so verify failed and `prod` stayed put until the test agent was limited to the stories in the plan.
 
-Architecture patterns for the design agent live in [`patterns/`](patterns/). The worked example is [consent-gated notification](patterns/consent-gated-notification.md).
-
-The intake, delivery, develop, and test agents draft with skills vendored from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) at commit `57d90c8`. The skills coach the draft. The gates still decide.
+## Run it
 
 ```bash
 uv sync
+
+# Draft from an idea. Needs ANTHROPIC_API_KEY, or Amazon Bedrock with AWS_REGION.
 uv run vigilant intake plan --idea-file examples/ideas/claim-status-updates.md --interactive
-uv run vigilant intake publish --run runs/<run-id> --project CLAIMS          # dry run
-uv run vigilant intake publish --run runs/<run-id> --project CLAIMS --apply  # create issues
+
+# Or start from a backlog that is already written.
+uv run vigilant intake import --backlog-file examples/backlogs/appointment-reminder.json
+
+# Plan, design, source, and tests. Each command reads the same run folder.
+uv run vigilant delivery plan --run runs/<run-id>
+uv run vigilant design draft --run runs/<run-id> \
+    --pattern-file patterns/consent-gated-notification.md
+uv run vigilant develop draft --run runs/<run-id>
+uv run vigilant test draft --run runs/<run-id>
+
+# Jira Cloud. Needs JIRA_BASE_URL, JIRA_EMAIL, and JIRA_API_TOKEN.
+# The first command writes nothing. The second asks you to type the project key.
+uv run vigilant intake publish --run runs/<run-id> --project KEY
+uv run vigilant intake publish --run runs/<run-id> --project KEY --apply
+
+# No model call: apply the reviewed files, verify, and fast-forward prod.
 uv run vigilant pipeline run \
     --backlog-file examples/backlogs/claim-status-updates.sample.json \
     --plan-file examples/plans/claim-status-updates.delivery-plan.json \
     --design-file examples/designs/claim-status-updates.design.json \
     --pattern-file patterns/consent-gated-notification.md \
     --impl-dir examples/implementation/claim-status
+
+uv run vigilant intake verify --run runs/<run-id>
 uv run pytest
 ```
 
-## Status
+The same pipeline command promotes the appointment reminder. Swap the backlog, plan, design, and `--impl-dir` for the `appointment-reminder` files under `examples/`. The pattern file stays the same.
 
-Intake, delivery planning, design, and ship-to-prod run locally. `vigilant pipeline run`
-carries the claim-status sample from the reviewed backlog onto a `prod` branch. See
-[docs/agents/ship.md](docs/agents/ship.md) and the
-[roadmap](docs/architecture/ARCHITECTURE.md#19-delivery-roadmap).
+`uv run vigilant ui` opens a local browser for intake. See [docs/agents/web-ui.md](docs/agents/web-ui.md).
+
+## Where the rest of the design lives
+
+The running engine is the lifecycle above: gates, a hash-chained log, a `build` branch the agents commit on, and a `prod` branch only promotion can move.
+
+[`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) is the larger design. It describes a LangGraph orchestrator, risk tiers, policy-as-code, a repair agent, signed attestations, and a sandbox with no network. Those are recorded in [`docs/adr/`](docs/adr/). The Hartford engagement notes are in [`docs/engagements/the-hartford/`](docs/engagements/the-hartford/).
