@@ -62,9 +62,11 @@ CONTEXT_FIELDS = [  # the idea-context template as form fields (context-guidelin
     ("success", "Success measures", "Target and today's baseline"),
     ("glossary", "Glossary", "Terms your organisation uses differently"),
 ]
-STEP_LABELS = {"clarify": "Preparing clarifying questions",
-               "decompose": "Drafting the backlog",
-               "repair": "Fixing quality issues"}
+STEP_LABELS = {
+    "clarify": "Preparing clarifying questions",
+    "decompose": "Drafting the backlog",
+    "repair": "Fixing quality issues",
+}
 
 
 @dataclass
@@ -82,13 +84,16 @@ class WebConfig:
 def create_app(config: WebConfig | None = None) -> FastAPI:
     config = config or WebConfig()
     config.runs_dir.mkdir(parents=True, exist_ok=True)
-    allowed_hosts = config.allowed_hosts or {f"127.0.0.1:{config.port}",
-                                             f"localhost:{config.port}"}
+    allowed_hosts = config.allowed_hosts or {f"127.0.0.1:{config.port}", f"localhost:{config.port}"}
     csrf_token = secrets.token_urlsafe(32)
     jobs = JobRunner(inline=config.inline_jobs)
 
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"),
-                             autoescape=True, trim_blocks=True, lstrip_blocks=True)
+    env = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(HERE / "templates"),
+        autoescape=True,
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
     templates = Jinja2Templates(env=env)
 
     @contextlib.asynccontextmanager
@@ -96,8 +101,9 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         yield
         jobs.shutdown()
 
-    app = FastAPI(title="vigilant-engine", docs_url=None, redoc_url=None, openapi_url=None,
-                  lifespan=lifespan)
+    app = FastAPI(
+        title="vigilant-engine", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     app.state.jobs = jobs
 
@@ -114,7 +120,8 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'")
+            "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
+        )
         return response
 
     async def checked_form(request: Request):
@@ -127,9 +134,16 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
     # --- helpers --------------------------------------------------------------------------
 
     def render(request: Request, name: str, **ctx: Any) -> HTMLResponse:
-        return templates.TemplateResponse(request, name, {
-            "csrf": csrf_token, "claude_ready": _claude_configured(),
-            "jira_ready": bool(config.jira_base_url), **ctx})
+        return templates.TemplateResponse(
+            request,
+            name,
+            {
+                "csrf": csrf_token,
+                "claude_ready": _claude_configured(),
+                "jira_ready": bool(config.jira_base_url),
+                **ctx,
+            },
+        )
 
     def open_run(run_id: str) -> RunStore:
         if not RUN_ID_RE.match(run_id) or not (config.runs_dir / run_id).is_dir():
@@ -140,12 +154,14 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         if config.llm_factory is not None:
             return config.llm_factory()
         from ...llm import ClaudeLLM
+
         return ClaudeLLM()
 
     def make_jira() -> JiraClient | None:
         if config.jira_factory is not None:
             return config.jira_factory()
         from ...integrations.jira import JiraConfig
+
         try:
             return JiraClient(JiraConfig.from_env())
         except JiraError:
@@ -157,15 +173,18 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
             if path.stem.upper() == "TEMPLATE":
                 continue
             text = path.read_text(encoding="utf-8")
-            title = next((line.lstrip("# ").strip() for line in text.splitlines()
-                          if line.startswith("# ")), path.stem)
+            title = next(
+                (line.lstrip("# ").strip() for line in text.splitlines() if line.startswith("# ")),
+                path.stem,
+            )
             title = re.sub(r"^standards:\s*", "", title, flags=re.I).capitalize()
             found.append({"name": path.stem, "title": title, "text": text})
         return found
 
     def busy(run_id: str) -> HTMLResponse:
-        return HTMLResponse("This run is busy. Wait for the current step to finish.",
-                            status_code=409)
+        return HTMLResponse(
+            "This run is busy. Wait for the current step to finish.", status_code=409
+        )
 
     # --- background work ----------------------------------------------------------------
 
@@ -179,13 +198,20 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
 
         try:
             planner = BacklogPlanner(
-                make_llm(), limits=limits, events=store.events, on_attempt=save_attempt,
+                make_llm(),
+                limits=limits,
+                events=store.events,
+                on_attempt=save_attempt,
                 effort=request_data.get("effort", "high"),
-                prompt_version=request_data.get("prompt_version", DEFAULT_PROMPT_VERSION))
+                prompt_version=request_data.get("prompt_version", DEFAULT_PROMPT_VERSION),
+            )
             result = planner.plan(brief)
         except (LLMError, PlannerError, anthropic.AnthropicError) as exc:
-            store.events.append("run.failed", actor="system:intake", payload={
-                "error": service.claude_error_message(exc), "kind": type(exc).__name__})
+            store.events.append(
+                "run.failed",
+                actor="system:intake",
+                payload={"error": service.claude_error_message(exc), "kind": type(exc).__name__},
+            )
             return
         service.save_plan_outputs(store, brief, result)
 
@@ -194,8 +220,11 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         try:
             questions = BacklogPlanner(make_llm(), events=store.events).clarify(brief)
         except (LLMError, PlannerError, anthropic.AnthropicError) as exc:
-            store.events.append("run.failed", actor="system:intake", payload={
-                "error": service.claude_error_message(exc), "kind": type(exc).__name__})
+            store.events.append(
+                "run.failed",
+                actor="system:intake",
+                payload={"error": service.claude_error_message(exc), "kind": type(exc).__name__},
+            )
             return
         if not questions.questions:  # nothing to ask: go straight to planning
             plan_job(run_id, brief)
@@ -206,16 +235,21 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         store = RunStore.open(config.runs_dir / run_id)
         client = make_jira()
         if client is None:
-            store.events.append("jira.failed", actor="system:jira-publisher",
-                                payload={"error": "Jira is not configured."})
+            store.events.append(
+                "jira.failed",
+                actor="system:jira-publisher",
+                payload={"error": "Jira is not configured."},
+            )
             return
         try:
-            publisher = JiraPublisher(client, store.path(service.MANIFEST_FILE),
-                                      events=store.events)
+            publisher = JiraPublisher(
+                client, store.path(service.MANIFEST_FILE), events=store.events
+            )
             publisher.execute(plan, anchor=anchor)
         except (PublishError, JiraError) as exc:
-            store.events.append("jira.failed", actor="system:jira-publisher",
-                                payload={"error": str(exc)})
+            store.events.append(
+                "jira.failed", actor="system:jira-publisher", payload={"error": str(exc)}
+            )
         finally:
             client.close()
 
@@ -236,26 +270,39 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
     def new_page(request: Request, source: str | None = None):
         values: dict[str, Any] = {"standards": [], "clarify": True}
         if source and RUN_ID_RE.match(source) and (config.runs_dir / source).is_dir():
-            values = _read_json(RunStore.open(config.runs_dir / source), "request.json") \
-                or values
-        return render(request, "new.html", values=values, fields=CONTEXT_FIELDS,
-                      standards=standards(), prompt_versions=sorted(PROMPTS),
-                      default_prompt=DEFAULT_PROMPT_VERSION, limits=Limits(), error=None)
+            values = _read_json(RunStore.open(config.runs_dir / source), "request.json") or values
+        return render(
+            request,
+            "new.html",
+            values=values,
+            fields=CONTEXT_FIELDS,
+            standards=standards(),
+            prompt_versions=sorted(PROMPTS),
+            default_prompt=DEFAULT_PROMPT_VERSION,
+            limits=Limits(),
+            error=None,
+        )
 
     @app.post("/new")
     async def start_run(request: Request):
         form = await checked_form(request)
-        values = {k: str(v).strip() for k, v in form.items()
-                  if k not in ("csrf", "standards")}
-        values["standards"] = [s for s in form.getlist("standards")
-                               if STANDARD_RE.match(str(s))]
+        values = {k: str(v).strip() for k, v in form.items() if k not in ("csrf", "standards")}
+        values["standards"] = [s for s in form.getlist("standards") if STANDARD_RE.match(str(s))]
         values["clarify"] = form.get("clarify") == "on"
         idea = values.get("idea", "")
         known = {s["name"]: s for s in standards()}
         try:
-            limits = Limits(*(int(values.get(k) or getattr(Limits, k)) for k in
-                              ("max_epics", "max_features_per_epic",
-                               "max_stories_per_feature", "max_total_issues")))
+            limits = Limits(
+                *(
+                    int(values.get(k) or getattr(Limits, k))
+                    for k in (
+                        "max_epics",
+                        "max_features_per_epic",
+                        "max_stories_per_feature",
+                        "max_total_issues",
+                    )
+                )
+            )
             if min(limits.__dict__.values()) < 1:
                 raise ValueError
         except ValueError:
@@ -270,12 +317,22 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         elif values.get("effort", "high") not in ("low", "medium", "high", "xhigh", "max"):
             error = "Unknown effort level."
         elif not _claude_configured() and config.llm_factory is None:
-            error = ("No Claude API key found. Close the app, set ANTHROPIC_API_KEY in the "
-                     "same Terminal window, and start it again.")
+            error = (
+                "No Claude API key found. Close the app, set ANTHROPIC_API_KEY in the "
+                "same Terminal window, and start it again."
+            )
         if error:
-            return render(request, "new.html", values=values, fields=CONTEXT_FIELDS,
-                          standards=standards(), prompt_versions=sorted(PROMPTS),
-                          default_prompt=DEFAULT_PROMPT_VERSION, limits=Limits(), error=error)
+            return render(
+                request,
+                "new.html",
+                values=values,
+                fields=CONTEXT_FIELDS,
+                standards=standards(),
+                prompt_versions=sorted(PROMPTS),
+                default_prompt=DEFAULT_PROMPT_VERSION,
+                limits=Limits(),
+                error=error,
+            )
 
         context_parts = [known[name]["text"] for name in values["standards"] if name in known]
         idea_context = _compose_idea_context(values)
@@ -287,10 +344,16 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         store.write_text("idea.md", idea)
         store.write_json("request.json", values)
         service.save_limits(store, limits)
-        store.events.append("run.started", actor=f"human:{getpass.getuser()}", payload={
-            "source": "web", "prompt_version": values.get("prompt_version",
-                                                          DEFAULT_PROMPT_VERSION),
-            "standards": values["standards"], "limits": limits.__dict__})
+        store.events.append(
+            "run.started",
+            actor=f"human:{getpass.getuser()}",
+            payload={
+                "source": "web",
+                "prompt_version": values.get("prompt_version", DEFAULT_PROMPT_VERSION),
+                "standards": values["standards"],
+                "limits": limits.__dict__,
+            },
+        )
         store.write_json("brief-draft.json", brief.model_dump())
         if values["clarify"]:
             jobs.submit(store.run_id, "clarify", lambda: clarify_job(store.run_id, brief))
@@ -306,9 +369,14 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         store = open_run(run_id)
         summary = service.run_summary(store)
         job = jobs.get(run_id)
-        ctx: dict[str, Any] = {"run_id": run_id, "summary": summary, "job": job,
-                               "working": jobs.running(run_id), "step": _step(store, job),
-                               "jira_base_url": config.jira_base_url.rstrip("/")}
+        ctx: dict[str, Any] = {
+            "run_id": run_id,
+            "summary": summary,
+            "job": job,
+            "working": jobs.running(run_id),
+            "step": _step(store, job),
+            "jira_base_url": config.jira_base_url.rstrip("/"),
+        }
         ctx["questions"] = _read_json(store, "questions.json").get("questions", [])
         if store.path("backlog.json").exists() and summary["state"] != "invalid backlog":
             backlog, _, findings = service.load_backlog(store)
@@ -329,9 +397,14 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
     def run_status(run_id: str):
         store = open_run(run_id)
         job = jobs.get(run_id)
-        return JSONResponse({"working": jobs.running(run_id), "step": _step(store, job),
-                             "elapsed": job.elapsed if job else 0,
-                             "state": service.run_summary(store)["state"]})
+        return JSONResponse(
+            {
+                "working": jobs.running(run_id),
+                "step": _step(store, job),
+                "elapsed": job.elapsed if job else 0,
+                "state": service.run_summary(store)["state"],
+            }
+        )
 
     @app.post("/runs/{run_id}/answers")
     async def answer_questions(request: Request, run_id: str):
@@ -346,8 +419,9 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
             reply = str(form.get(f"answer_{i}", "")).strip()
             answers.append((q.question, reply or f"(assumed) {q.default_assumption}"))
         brief = IdeaBrief(idea=draft.idea, context=draft.context, answers=answers)
-        store.events.append("intake.clarified", actor=f"human:{getpass.getuser()}",
-                            payload={"answers": answers})
+        store.events.append(
+            "intake.clarified", actor=f"human:{getpass.getuser()}", payload={"answers": answers}
+        )
         store.path("questions.json").unlink(missing_ok=True)
         jobs.submit(run_id, "plan", lambda: plan_job(run_id, brief))
         return RedirectResponse(f"/runs/{run_id}", status_code=303)
@@ -372,12 +446,15 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
             story.acceptance_criteria = criteria
             backlog = Backlog.model_validate(backlog.model_dump())  # re-validate the whole
         except (ValueError, ValidationError) as exc:
-            return render(request, "run.html", **_run_context(run_id),
-                          notice=f"Not saved: {_short_error(exc)}")
+            return render(
+                request,
+                "run.html",
+                **_run_context(run_id),
+                notice=f"Not saved: {_short_error(exc)}",
+            )
         service.save_backlog(store, backlog)
         store.path(service.PLAN_FILE).unlink(missing_ok=True)  # any preview is now stale
-        return RedirectResponse(f"/runs/{run_id}?notice=Saved+{ref}#story-{ref}",
-                                status_code=303)
+        return RedirectResponse(f"/runs/{run_id}?notice=Saved+{ref}#story-{ref}", status_code=303)
 
     @app.get("/runs/{run_id}/json", response_class=HTMLResponse)
     def json_page(request: Request, run_id: str):
@@ -394,8 +471,13 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         try:
             backlog = Backlog.model_validate_json(text)
         except (ValidationError, ValueError) as exc:
-            return render(request, "json.html", run_id=run_id, text=text,
-                          error=service.validation_summary(exc))
+            return render(
+                request,
+                "json.html",
+                run_id=run_id,
+                text=text,
+                error=service.validation_summary(exc),
+            )
         service.save_backlog(store, backlog)
         store.path(service.PLAN_FILE).unlink(missing_ok=True)
         return RedirectResponse(f"/runs/{run_id}?notice=Backlog+saved", status_code=303)
@@ -408,29 +490,41 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         form = await checked_form(request)
         backlog, _, findings = service.load_backlog(store)
         if any(f.severity == "error" for f in findings):
-            return render(request, "run.html", **_run_context(run_id),
-                          notice="Fix the quality-gate errors before previewing.")
+            return render(
+                request,
+                "run.html",
+                **_run_context(run_id),
+                notice="Fix the quality-gate errors before previewing.",
+            )
         client = make_jira()
         if client is None:
-            return render(request, "run.html", **_run_context(run_id),
-                          notice="Jira is not configured. Set JIRA_BASE_URL, JIRA_EMAIL and "
-                                 "JIRA_API_TOKEN, then restart the app.")
+            return render(
+                request,
+                "run.html",
+                **_run_context(run_id),
+                notice="Jira is not configured. Set JIRA_BASE_URL, JIRA_EMAIL and "
+                "JIRA_API_TOKEN, then restart the app.",
+            )
         opts = PublishOptions(
-            project_key=str(form.get("project", "")).strip().upper(), run_id=run_id,
+            project_key=str(form.get("project", "")).strip().upper(),
+            run_id=run_id,
             epic_type=str(form.get("epic_type") or "Epic"),
             feature_type=str(form.get("feature_type") or "Feature"),
             story_type=str(form.get("story_type") or "Story"),
             feature_mode=str(form.get("feature_mode") or "auto"),  # type: ignore[arg-type]
-            story_points_field=str(form.get("story_points_field") or "") or None)
+            story_points_field=str(form.get("story_points_field") or "") or None,
+        )
         try:
             if not re.match(r"^[A-Z][A-Z0-9_]{0,19}$", opts.project_key):
                 raise PublishError("Enter a Jira project key, for example SAM1.")
             service.record_edit_if_changed(store, backlog, f"human:{getpass.getuser()}")
-            plan = JiraPublisher(client, store.path(service.MANIFEST_FILE),
-                                 events=store.events).prepare(backlog, opts)
+            plan = JiraPublisher(
+                client, store.path(service.MANIFEST_FILE), events=store.events
+            ).prepare(backlog, opts)
         except (PublishError, JiraError) as exc:
-            return render(request, "run.html", **_run_context(run_id),
-                          notice=f"Preview failed: {exc}")
+            return render(
+                request, "run.html", **_run_context(run_id), notice=f"Preview failed: {exc}"
+            )
         finally:
             client.close()
         store.write_json(service.PLAN_FILE, plan.to_dict())
@@ -444,8 +538,9 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         form = await checked_form(request)
         plan_data = _read_json(store, service.PLAN_FILE)
         if not plan_data:
-            return render(request, "run.html", **_run_context(run_id),
-                          notice="Preview the Jira plan first.")
+            return render(
+                request, "run.html", **_run_context(run_id), notice="Preview the Jira plan first."
+            )
         plan = PublishPlan.from_dict(plan_data)
         backlog, _, findings = service.load_backlog(store)
         problems = []
@@ -461,13 +556,23 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         if str(form.get("confirm_project", "")).strip().upper() != plan.project_key:
             problems.append(f"type the project key {plan.project_key} to confirm")
         if problems:
-            return render(request, "run.html", **_run_context(run_id),
-                          notice="Not approved: " + "; ".join(problems) + ".")
+            return render(
+                request,
+                "run.html",
+                **_run_context(run_id),
+                notice="Not approved: " + "; ".join(problems) + ".",
+            )
         approval = service.record_approval(
-            store, plan_digest=plan.digest, project=plan.project_key, issues=len(plan.issues),
-            approver=approver, method="web form, typed project key",
-            os_user=getpass.getuser(), interactive=True,
-            backlog_digest=digest(backlog.model_dump()))
+            store,
+            plan_digest=plan.digest,
+            project=plan.project_key,
+            issues=len(plan.issues),
+            approver=approver,
+            method="web form, typed project key",
+            os_user=getpass.getuser(),
+            interactive=True,
+            backlog_digest=digest(backlog.model_dump()),
+        )
         try:
             jobs.submit(run_id, "publish", lambda: publish_job(run_id, plan, approval["hash"]))
         except RunBusyError:
@@ -480,8 +585,12 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
         form = await checked_form(request)
         expect = str(form.get("expect_head", "")).strip() or None
         ok, message = store.events.verify(expect_head=expect)
-        return render(request, "run.html", **_run_context(run_id),
-                      notice=("Audit check passed: " if ok else "Audit check FAILED: ") + message)
+        return render(
+            request,
+            "run.html",
+            **_run_context(run_id),
+            notice=("Audit check passed: " if ok else "Audit check FAILED: ") + message,
+        )
 
     @app.get("/standards", response_class=HTMLResponse)
     def standards_page(request: Request):
@@ -489,17 +598,19 @@ def create_app(config: WebConfig | None = None) -> FastAPI:
 
     @app.exception_handler(EvidenceError)
     async def damaged_log(request: Request, exc: EvidenceError):
-        return HTMLResponse(f"Stopped: this run's audit log is damaged ({exc}).",
-                            status_code=409)
+        return HTMLResponse(f"Stopped: this run's audit log is damaged ({exc}).", status_code=409)
 
     return app
 
 
 # --- small helpers ------------------------------------------------------------------------
 
+
 def _claude_configured() -> bool:
-    return any(os.environ.get(v) for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-                                           "ANTHROPIC_FEDERATION_RULE_ID"))
+    return any(
+        os.environ.get(v)
+        for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_FEDERATION_RULE_ID")
+    )
 
 
 def _read_json(store: RunStore, name: str) -> dict[str, Any]:
@@ -538,8 +649,11 @@ def _step(store: RunStore, job: Any) -> str:
 
 
 def _compose_idea_context(values: dict[str, Any]) -> str:
-    lines = [f"**{label}:** {values[key]}" for key, label, _ in CONTEXT_FIELDS
-             if str(values.get(key, "")).strip()]
+    lines = [
+        f"**{label}:** {values[key]}"
+        for key, label, _ in CONTEXT_FIELDS
+        if str(values.get(key, "")).strip()
+    ]
     return "# Idea context\n\n" + "\n\n".join(lines) if lines else ""
 
 
@@ -550,9 +664,10 @@ def _parse_criteria(text: str) -> list[AcceptanceCriterion]:
         parts = [p.strip() for p in line.split("|")]
         if len(parts) != 3:
             raise ValueError(f"criterion {n} needs three parts: Given ... | When ... | Then ...")
-        given, when, then = (re.sub(rf"^{word}\s+", "", part, flags=re.I)
-                             for word, part in zip(("given", "when", "then"), parts,
-                                                   strict=True))
+        given, when, then = (
+            re.sub(rf"^{word}\s+", "", part, flags=re.I)
+            for word, part in zip(("given", "when", "then"), parts, strict=True)
+        )
         criteria.append(AcceptanceCriterion(given=given, when=when, then=then))
     return criteria
 
@@ -579,7 +694,8 @@ def serve(port: int = 8765, runs_dir: Path = Path("runs"), open_browser: bool = 
             raise SystemExit(
                 f"Port {port} is already in use, probably by a UI you started earlier.\n"
                 f"  Open http://127.0.0.1:{port}/ if that is vigilant-engine, or start on "
-                f"another port:\n  uv run vigilant ui --port {port + 5}") from None
+                f"another port:\n  uv run vigilant ui --port {port + 5}"
+            ) from None
     app = create_app(WebConfig(runs_dir=runs_dir, port=port))
     url = f"http://127.0.0.1:{port}/"
     print(f"vigilant-engine UI: {url}  (press Ctrl+C to stop)")

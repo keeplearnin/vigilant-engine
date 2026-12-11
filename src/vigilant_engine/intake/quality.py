@@ -35,8 +35,9 @@ NEGATION_RE = re.compile(r"\b(?:no|not|never|without|nor)\b(?:\W+\w+){0,2}\W*$",
 
 def promises(text: str, pattern: re.Pattern[str]) -> bool:
     """True when `text` asserts the property, ignoring negated mentions."""
+
     def negated(start: int) -> bool:
-        before = re.split(r"[.;:!?\n]", text[max(0, start - 40):start])[-1]
+        before = re.split(r"[.;:!?\n]", text[max(0, start - 40) : start])[-1]
         return NEGATION_RE.search(before) is not None
 
     return any(not negated(m.start()) for m in pattern.finditer(text))
@@ -71,17 +72,35 @@ def lint(backlog: Backlog, limits: Limits = Limits()) -> list[Finding]:
     if not backlog.epics:
         add(Finding("error", "no-epics", "backlog", "The backlog has no epics."))
     if counts["epics"] > limits.max_epics:
-        add(Finding("error", "too-many-epics", "backlog",
-                    f"{counts['epics']} epics; the limit is {limits.max_epics}."))
+        add(
+            Finding(
+                "error",
+                "too-many-epics",
+                "backlog",
+                f"{counts['epics']} epics; the limit is {limits.max_epics}.",
+            )
+        )
     if total > limits.max_total_issues:
-        add(Finding("error", "too-many-issues", "backlog",
-                    f"{total} issues in total; the limit is {limits.max_total_issues}."))
+        add(
+            Finding(
+                "error",
+                "too-many-issues",
+                "backlog",
+                f"{total} issues in total; the limit is {limits.max_total_issues}.",
+            )
+        )
     if backlog.epics and not any(e.in_mvp for e in backlog.epics):
         add(Finding("warning", "no-mvp", "backlog", "No epic is marked as part of the MVP."))
     if backlog.open_questions:
-        add(Finding("info", "open-questions", "backlog",
-                    f"{len(backlog.open_questions)} open question(s) to resolve before "
-                    "sprint planning."))
+        add(
+            Finding(
+                "info",
+                "open-questions",
+                "backlog",
+                f"{len(backlog.open_questions)} open question(s) to resolve before "
+                "sprint planning.",
+            )
+        )
 
     # --- Unique refs -------------------------------------------------------------
     seen: dict[str, str] = {}
@@ -89,8 +108,11 @@ def lint(backlog: Backlog, limits: Limits = Limits()) -> list[Finding]:
         if not ref.strip():
             add(Finding("error", "empty-ref", kind, f"A {kind} has an empty ref."))
         elif ref in seen:
-            add(Finding("error", "duplicate-ref", ref,
-                        f"Ref '{ref}' is used by more than one item."))
+            add(
+                Finding(
+                    "error", "duplicate-ref", ref, f"Ref '{ref}' is used by more than one item."
+                )
+            )
         else:
             seen[ref] = kind
 
@@ -102,9 +124,14 @@ def lint(backlog: Backlog, limits: Limits = Limits()) -> list[Finding]:
         if not epic.features:
             add(Finding("error", "empty-epic", epic.ref, "Epic has no features."))
         if len(epic.features) > limits.max_features_per_epic:
-            add(Finding("error", "too-many-features", epic.ref,
-                        f"{len(epic.features)} features; the limit is "
-                        f"{limits.max_features_per_epic}."))
+            add(
+                Finding(
+                    "error",
+                    "too-many-features",
+                    epic.ref,
+                    f"{len(epic.features)} features; the limit is {limits.max_features_per_epic}.",
+                )
+            )
         if not epic.success_metrics:
             add(Finding("warning", "no-success-metric", epic.ref, "Epic has no success metric."))
 
@@ -113,51 +140,102 @@ def lint(backlog: Backlog, limits: Limits = Limits()) -> list[Finding]:
             if not feature.stories:
                 add(Finding("error", "empty-feature", feature.ref, "Feature has no stories."))
             if len(feature.stories) > limits.max_stories_per_feature:
-                add(Finding("error", "too-many-stories", feature.ref,
-                            f"{len(feature.stories)} stories; the limit is "
-                            f"{limits.max_stories_per_feature}."))
+                add(
+                    Finding(
+                        "error",
+                        "too-many-stories",
+                        feature.ref,
+                        f"{len(feature.stories)} stories; the limit is "
+                        f"{limits.max_stories_per_feature}.",
+                    )
+                )
 
             for story in feature.stories:
                 _check_title(add, story.ref, story.title)
                 if story.kind == "user" and not USER_STORY_RE.match(story.user_story):
-                    add(Finding("error", "user-story-format", story.ref,
-                                "User stories must read 'As a <user>, I want <goal>, "
-                                "so that <benefit>'."))
+                    add(
+                        Finding(
+                            "error",
+                            "user-story-format",
+                            story.ref,
+                            "User stories must read 'As a <user>, I want <goal>, "
+                            "so that <benefit>'.",
+                        )
+                    )
                 min_ac = 1 if story.kind == "spike" else 2
                 if len(story.acceptance_criteria) < min_ac:
-                    add(Finding("error", "acceptance-criteria", story.ref,
-                                f"Needs at least {min_ac} acceptance criteria "
-                                f"(has {len(story.acceptance_criteria)})."))
+                    add(
+                        Finding(
+                            "error",
+                            "acceptance-criteria",
+                            story.ref,
+                            f"Needs at least {min_ac} acceptance criteria "
+                            f"(has {len(story.acceptance_criteria)}).",
+                        )
+                    )
                 for i, ac in enumerate(story.acceptance_criteria, 1):
                     if not (ac.given.strip() and ac.when.strip() and ac.then.strip()):
-                        add(Finding("error", "acceptance-criteria-incomplete", story.ref,
-                                    f"Acceptance criterion {i} is missing given/when/then text."))
-                ac_text = " ".join(f"{ac.given} {ac.when} {ac.then}"
-                                   for ac in story.acceptance_criteria)
+                        add(
+                            Finding(
+                                "error",
+                                "acceptance-criteria-incomplete",
+                                story.ref,
+                                f"Acceptance criterion {i} is missing given/when/then text.",
+                            )
+                        )
+                ac_text = " ".join(
+                    f"{ac.given} {ac.when} {ac.then}" for ac in story.acceptance_criteria
+                )
                 for claim, pattern in CLAIMS.items():
                     if promises(story.description, pattern) and not pattern.search(ac_text):
-                        add(Finding("warning", "untested-claim", story.ref,
-                                    f"Description says {claim}, but no acceptance criterion "
-                                    "tests it."))
-                if story.story_points > 5 and (" and " in story.title.lower()
-                                               or "," in story.title):
-                    add(Finding("warning", "story-too-broad", story.ref,
-                                f"{story.story_points} points and the title combines several "
-                                "things; consider splitting."))
+                        add(
+                            Finding(
+                                "warning",
+                                "untested-claim",
+                                story.ref,
+                                f"Description says {claim}, but no acceptance criterion tests it.",
+                            )
+                        )
+                if story.story_points > 5 and (
+                    " and " in story.title.lower() or "," in story.title
+                ):
+                    add(
+                        Finding(
+                            "warning",
+                            "story-too-broad",
+                            story.ref,
+                            f"{story.story_points} points and the title combines several "
+                            "things; consider splitting.",
+                        )
+                    )
                 if story.story_points == 13:
-                    add(Finding("warning", "story-too-large", story.ref,
-                                "13 points is too large for one sprint; consider splitting."))
+                    add(
+                        Finding(
+                            "warning",
+                            "story-too-large",
+                            story.ref,
+                            "13 points is too large for one sprint; consider splitting.",
+                        )
+                    )
                 for dep in story.depends_on:
                     if dep == story.ref:
-                        add(Finding("error", "self-dependency", story.ref,
-                                    "Story depends on itself."))
+                        add(
+                            Finding(
+                                "error", "self-dependency", story.ref, "Story depends on itself."
+                            )
+                        )
                     elif dep not in story_refs:
-                        add(Finding("error", "unknown-dependency", story.ref,
-                                    f"Depends on unknown story ref '{dep}'."))
+                        add(
+                            Finding(
+                                "error",
+                                "unknown-dependency",
+                                story.ref,
+                                f"Depends on unknown story ref '{dep}'.",
+                            )
+                        )
 
     for cycle_ref in _dependency_cycles(backlog):
-        add(Finding("error", "dependency-cycle", cycle_ref,
-                    "Story is part of a dependency cycle."))
+        add(Finding("error", "dependency-cycle", cycle_ref, "Story is part of a dependency cycle."))
     return findings
 
 
@@ -169,8 +247,14 @@ def _check_title(add, ref: str, title: str) -> None:
     if not title.strip():
         add(Finding("error", "empty-title", ref, "Title is empty."))
     elif len(title) > JIRA_SUMMARY_MAX:
-        add(Finding("error", "title-too-long", ref,
-                    f"Title is {len(title)} characters; Jira allows {JIRA_SUMMARY_MAX}."))
+        add(
+            Finding(
+                "error",
+                "title-too-long",
+                ref,
+                f"Title is {len(title)} characters; Jira allows {JIRA_SUMMARY_MAX}.",
+            )
+        )
     elif len(title) > 120:
         add(Finding("warning", "title-long", ref, "Title is over 120 characters."))
 
@@ -196,7 +280,7 @@ def _dependency_cycles(backlog: Backlog) -> list[str]:
             if nxt not in graph:
                 continue
             if state.get(nxt) == 0:
-                in_cycle.update(stack[stack.index(nxt):])
+                in_cycle.update(stack[stack.index(nxt) :])
             elif nxt not in state:
                 visit(nxt, stack)
         stack.pop()

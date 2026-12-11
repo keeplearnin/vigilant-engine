@@ -1,0 +1,102 @@
+{
+  "pattern_name": "Consent-gated notification",
+  "pattern_version": "1.0",
+  "summary": "Bind the appointment reminder to consent-gated notification: store the choice, then send or suppress one visit reminder.",
+  "participants": [
+    {
+      "participant": "preference",
+      "component_ref": "comp-choice-store",
+      "slice_ref": "slice-reminder",
+      "reason": ""
+    },
+    {
+      "participant": "source",
+      "component_ref": "",
+      "slice_ref": "slice-reminder",
+      "reason": "The plan assumes the scheduling system emits the booking. That system is not a component in the plan."
+    },
+    {
+      "participant": "policy",
+      "component_ref": "comp-reminder",
+      "slice_ref": "slice-reminder",
+      "reason": ""
+    },
+    {
+      "participant": "template",
+      "component_ref": "comp-reminder",
+      "slice_ref": "slice-reminder",
+      "reason": ""
+    },
+    {
+      "participant": "sender",
+      "component_ref": "comp-reminder",
+      "slice_ref": "slice-reminder",
+      "reason": ""
+    },
+    {
+      "participant": "decision",
+      "component_ref": "comp-reminder",
+      "slice_ref": "slice-reminder",
+      "reason": ""
+    }
+  ],
+  "invariants": [
+    {
+      "id": "N1",
+      "component_ref": "comp-choice-store",
+      "proves": [{"story_ref": "story-reminder", "criterion_index": 1}],
+      "note": "Nothing is pre-selected, so no reminder exists until the person chooses."
+    },
+    {
+      "id": "N2",
+      "component_ref": "comp-reminder",
+      "proves": [{"story_ref": "story-reminder", "criterion_index": 2}],
+      "note": "No reminder writes a suppress decision and sends nothing."
+    },
+    {
+      "id": "N3",
+      "component_ref": "comp-choice-store",
+      "proves": [],
+      "note": "This spec has no criterion for changing a choice. The gap stays open."
+    },
+    {
+      "id": "N4",
+      "component_ref": "comp-reminder",
+      "proves": [{"story_ref": "story-reminder", "criterion_index": 2}],
+      "note": "The reminder uses the stored channel and does not choose one."
+    },
+    {
+      "id": "N5",
+      "component_ref": "comp-reminder",
+      "proves": [],
+      "note": "This spec has no readability criterion. The wording stays a fixed plain sentence."
+    },
+    {
+      "id": "N6",
+      "component_ref": "comp-reminder",
+      "proves": [{"story_ref": "story-reminder", "criterion_index": 2}],
+      "note": "The 15 minutes are measured from the booking time."
+    },
+    {
+      "id": "N7",
+      "component_ref": "comp-reminder",
+      "proves": [],
+      "note": "No story criterion tests masking yet. The decision record must not store the contact address."
+    }
+  ],
+  "collaborations": [
+    "Capture writes the choice and sends nothing.",
+    "Notify reads the current choice and either suppresses or sends the visit reminder.",
+    "Change of mind is not in this spec. The seam is a later choice stored before the next booking."
+  ],
+  "data_notes": [
+    "Choice keeps the channel and the time it was captured.",
+    "Event keeps the booking time and the place.",
+    "Decision keeps the outcome, channel, and times, and not the contact address."
+  ],
+  "left_out": ["story-calendar"],
+  "assumptions": ["The scheduling system emits a booking event with an occurred-at time."],
+  "seams": [
+    "story-calendar can be added later by reading the same decision record, without sending the reminder again."
+  ]
+}

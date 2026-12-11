@@ -3,9 +3,11 @@
 Turns a reviewed delivery plan into a design by following an architecture pattern.
 This is step 3. Step 1 is [intake](idea-to-jira.md). Step 2 is the [delivery plan](delivery-plan.md).
 
-**Status:** not built. The first pattern example is
-[consent-gated notification](../../patterns/consent-gated-notification.md). There is no
-command and no model call yet.
+**Status:** the design gate, planner, and `vigilant design draft` are implemented. The
+worked record is
+[examples/designs/claim-status-updates.design.json](../../examples/designs/claim-status-updates.design.json).
+The pattern example remains
+[consent-gated notification](../../patterns/consent-gated-notification.md).
 
 ```mermaid
 flowchart LR
@@ -49,11 +51,38 @@ the pattern file, so a reviewer can see the target before the agent exists:
 - Vendor names, schemas, and file paths stay out until a spike or a repository says otherwise.
 
 The backlog remains the authority for what the product does. The plan remains the authority
-for slice order. The pattern remains the authority for the shape. The design record is the
-binding, and a person reviews it before any implementer runs.
+for slice order. The pattern remains the authority for the shape. The design gate reads the
+pattern file and blocks unless the record does all of the following:
 
-## Out of scope until the agent is built
+- Names that pattern and version.
+- Binds every participant. A plan component must already be on the cited slice. A component
+  that is not in the plan needs a reason.
+- Lists every invariant. Each one either proves a story criterion by ref and index, or
+  explains the gap. Every criterion of every story in the plan is proved by some invariant.
+- Names every collaboration and every data record from the pattern.
+- Lists deferred stories in `left_out` and names each one in a seam.
+- Contains no vendor name and no file path.
 
-- A quality gate for the design record. The example is the fixture that gate should load.
-- Repair loop, run folder, and CLI.
-- Writing code or choosing a repository layout.
+The design record is the binding, and a person reviews it before any implementer runs.
+
+## Command
+
+```bash
+uv run vigilant design draft --run runs/<id> \
+    --pattern-file patterns/consent-gated-notification.md
+```
+
+The run must already contain a delivery plan that passes the plan gate. Exit `0` when the
+design gate passes, `2` when it blocks.
+
+## After the design
+
+[Ship](ship.md) writes the product onto a `build` branch, runs its tests, and fast-forwards
+`prod` only when verify passed on that exact commit.
+
+## Out of scope
+
+- Choosing a repository layout inside an existing product repo. The first ship step creates
+  a fresh product repository in the run folder.
+- A vendor, a database product, or a file path inside the design record. Those stay out
+  until a spike or a real repository says otherwise.

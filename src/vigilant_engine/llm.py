@@ -51,8 +51,14 @@ class StructuredLLM(Protocol):
     model: str
 
     def structured(
-        self, *, system: str, prompt: str, schema: dict[str, Any], effort: Effort,
-        max_tokens: int, preamble: str | None = None,
+        self,
+        *,
+        system: str,
+        prompt: str,
+        schema: dict[str, Any],
+        effort: Effort,
+        max_tokens: int,
+        preamble: str | None = None,
     ) -> LLMResult: ...
 
 
@@ -100,8 +106,9 @@ class ClaudeLLM:
         sent as a separate, cached user block ahead of `prompt`."""
         content: list[dict[str, Any]] = []
         if preamble:
-            content.append({"type": "text", "text": preamble,
-                            "cache_control": {"type": "ephemeral"}})
+            content.append(
+                {"type": "text", "text": preamble, "cache_control": {"type": "ephemeral"}}
+            )
         content.append({"type": "text", "text": prompt})
         kwargs: dict[str, Any] = {
             "model": self.model,

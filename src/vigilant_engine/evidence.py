@@ -130,8 +130,10 @@ class EventLog:
         except EvidenceError as exc:
             return False, str(exc)
         if expect_head and expect_head not in hashes:
-            return False, (f"Record {expect_head} is not in this log: events after it were "
-                           "removed or the log was rewritten.")
+            return False, (
+                f"Record {expect_head} is not in this log: events after it were "
+                "removed or the log was rewritten."
+            )
         suffix = f"; contains record {expect_head}" if expect_head else ""
         return True, f"Chain intact; head {prev}{suffix}."
 

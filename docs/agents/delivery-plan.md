@@ -3,8 +3,8 @@
 Turns a reviewed backlog of **epics → features → stories** into a sequenced technical plan.
 This is step 2 of the spec-driven lifecycle. Step 1 is the [idea-to-Jira intake agent](idea-to-jira.md).
 
-**Status:** the plan gate is implemented in `src/vigilant_engine/delivery/`. The planner,
-review markdown, service, and CLI are not built yet, so there is still no runtime command.
+**Status:** the plan gate, planner, review markdown, and `vigilant delivery plan` are
+implemented. A reviewed file can also be applied by `vigilant pipeline run` without a model call.
 
 ```mermaid
 flowchart LR
