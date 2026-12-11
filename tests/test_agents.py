@@ -16,6 +16,7 @@ from vigilant_engine.ship.models import ImplementationDraft
 from vigilant_engine.ship.scope import lint_develop, lint_tests
 from vigilant_engine.test_author.planner import TestAuthor
 from vigilant_engine.test_author.prompts import SYSTEM_PROMPT as TEST_PROMPT
+from vigilant_engine.test_author.prompts import criteria_rows as placed_criteria
 
 from .conftest import FakeLLM
 
@@ -32,6 +33,14 @@ def _loaded():
     design = DesignDraft.model_validate_json(DESIGN.read_text(encoding="utf-8"))
     source, tests = drafts_from_dir(IMPL, summary=design.summary)
     return backlog, plan, design, source, tests
+
+
+def test_the_test_agent_is_not_given_deferred_stories():
+    backlog, plan, _design, _source, _tests = _loaded()
+    refs = {row["story_ref"] for row in placed_criteria(backlog, plan)}
+    assert "story-consent" in refs
+    assert "story-history-view" not in refs
+    assert "story-delivery-spike" not in refs
 
 
 def test_develop_gate_rejects_tests_and_test_gate_rejects_source():

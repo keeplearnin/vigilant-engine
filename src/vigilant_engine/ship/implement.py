@@ -14,6 +14,7 @@ from .scope import has_errors, lint_develop, lint_tests
 from .workspace import current_branch, git, head
 
 COPY_SUFFIXES = {".py"}
+ROLE_ROOTS = {"implementer": "src", "test-author": "tests"}
 ROLES = {
     "implementer": (
         "agent:implementer",
@@ -92,6 +93,8 @@ def commit_build(
         )
         return findings, None
     prod_before = head(workspace, "prod")
+    kept = {source.path for source in draft.files}
+    _retire_omitted(workspace, role, kept)
     for source in draft.files:
         dest = workspace / source.path
         if not dest.resolve().is_relative_to(workspace.resolve()):
@@ -113,3 +116,13 @@ def commit_build(
         payload={"sha": sha, "files": [f.path for f in draft.files], "prod": prod_before},
     )
     return findings, sha
+
+
+def _retire_omitted(workspace: Path, role: str, kept: set[str]) -> None:
+    """A new draft replaces that agent's tree. Files it no longer returns are removed."""
+    root = ROLE_ROOTS[role]
+    listed = git(workspace, "ls-files", "--", root, identity=role)
+    for path in listed.splitlines():
+        if path in kept or not path.startswith(f"{root}/"):
+            continue
+        git(workspace, "rm", "-f", "--", path, identity=role)

@@ -73,7 +73,7 @@ class TestAuthor:
             raise PlannerError("There is no source to test. Run the develop agent first.")
         calls: list[dict[str, Any]] = []
         preamble = prompts.context_block(
-            prompts.criteria_rows(backlog),
+            prompts.criteria_rows(backlog, plan),
             design.model_dump(),
             [f.model_dump() for f in changeset],
         )
