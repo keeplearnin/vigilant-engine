@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skills and gates — vigilant-engine</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="bar">
+    <div class="bar-inner">
+      <a href="index.html" aria-current="page">Page</a>
+      <a href="article.html">Article</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <p class="meta">vigilant-engine · 11 December 2026 · skills pinned at 57d90c8</p>
+    <h1>Skills coach the draft. Gates decide.</h1>
+    <p class="dek">We copied four skills from <a href="https://github.com/addyosmani/agent-skills">addyosmani/agent-skills</a> and appended each one to the agent that drafts that phase. We did not install the pack. The skill cannot write the files it names, stop for approval, or weaken a check.</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Their phase</th>
+          <th>What the pack does</th>
+          <th>What we run</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="phase">Define</td>
+          <td><code>/spec</code> and spec-driven development. A PRD in <code>spec/</code>, after the person answers questions and approves the phase.</td>
+          <td>Intake returns a backlog: epics, features, stories, acceptance criteria. The quality gate blocks a bad one. Jira publish waits until someone types the project key.</td>
+        </tr>
+        <tr>
+          <td class="phase">Plan</td>
+          <td><code>/plan</code> and planning-and-task-breakdown. Vertical slices, a dependency graph, saved as <code>tasks/plan.md</code>.</td>
+          <td>Delivery returns slices. The gate requires every must-priority MVP story once, a proof for every placed criterion, one walking skeleton, and no note that waives a gate.</td>
+        </tr>
+        <tr>
+          <td class="phase">Build</td>
+          <td><code>/build</code> and incremental implementation. One thin slice, then test, verify, and commit, inside the same loop.</td>
+          <td>Develop writes <code>src/**/*.py</code> and commits it on <code>build</code>. It does not run the tests. A separate test agent writes <code>tests/</code>.</td>
+        </tr>
+        <tr>
+          <td class="phase">Verify</td>
+          <td><code>/test</code> and test-driven development. A failing test first, then the smallest code that makes it pass.</td>
+          <td>The test agent writes pytest after the source exists. The gate requires each placed criterion to be named beside a real assert. Verify then runs pytest on an export of that commit.</td>
+        </tr>
+        <tr>
+          <td class="phase">Review</td>
+          <td><code>/review</code>, plus security, performance, accessibility, and simplification skills, and five reviewer personas.</td>
+          <td>No review agent and none of those skills. Design binds the plan to an architecture pattern. That phase has no skill in the pack, so it loads none.</td>
+        </tr>
+        <tr>
+          <td class="phase">Ship</td>
+          <td><code>/ship</code> and shipping-and-launch. Checklists, flags, staged rollout, rollback.</td>
+          <td>Promote fast-forwards a local <code>prod</code> branch when the verify record matches the tip of <code>build</code>. No remote, no signature, no launch checklist.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="steps">
+      <div>
+        <h2>What we did</h2>
+        <ol>
+          <li>Vendored four <code>SKILL.md</code> files and the MIT license at commit <code>57d90c8</code>.</li>
+          <li>Mapped them: intake, delivery, develop, test author.</li>
+          <li>Appended each skill after that agent’s output contract, inside a <code>drafting_guidance</code> block.</li>
+          <li>Told the model that a disagreement is settled by the contract: return the structured object, do not stop to ask, do not weaken a check.</li>
+        </ol>
+      </div>
+      <div>
+        <h2>What we left in the pack</h2>
+        <ul>
+          <li>Twenty-two skills, including interview-me, security-and-hardening, code-review-and-quality, and shipping-and-launch.</li>
+          <li>The ten slash commands, five personas, hooks, and host adapters.</li>
+          <li>The instruction to save <code>spec/</code> and <code>tasks/plan.md</code>. Our runs store JSON the next gate can hash.</li>
+          <li>Red-then-green inside one agent. Our order is develop, then test, then pytest.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note" style="font: 14px/1.45 ui-sans-serif, system-ui, sans-serif; margin-top: 18px;">The longer account, including where the test skill and our pipeline disagree, is the <a href="article.html">article</a>.</p>
+    <footer class="note">Source: addyosmani/agent-skills at 57d90c8b288b6d87787e6451f24af6e095ef4488, MIT, Copyright (c) 2025 Addy Osmani. Engine gates read from main 423c7ab.</footer>
+  </main>
+</body>
+</html>
