@@ -40,6 +40,8 @@ uv run vigilant pipeline run \
     --impl-dir examples/implementation/claim-status
 ```
 
+The same command promotes the smaller appointment-reminder spec. Swap the backlog, plan, design, and impl-dir for the files under `examples/` named `appointment-reminder`. The pattern file stays the same.
+
 Exit `0` when `prod` is at the verified commit. Exit `2` when a gate blocks. The run folder
 holds the plan, the design, the product repository, `verify.json`, and the hash-chained log.
 

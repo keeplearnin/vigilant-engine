@@ -24,6 +24,10 @@ PLAN = ROOT / "examples" / "plans" / "claim-status-updates.delivery-plan.json"
 DESIGN = ROOT / "examples" / "designs" / "claim-status-updates.design.json"
 PATTERN = ROOT / "patterns" / "consent-gated-notification.md"
 IMPL = ROOT / "examples" / "implementation" / "claim-status"
+APPT_BACKLOG = ROOT / "examples" / "backlogs" / "appointment-reminder.json"
+APPT_PLAN = ROOT / "examples" / "plans" / "appointment-reminder.delivery-plan.json"
+APPT_DESIGN = ROOT / "examples" / "designs" / "appointment-reminder.design.json"
+APPT_IMPL = ROOT / "examples" / "implementation" / "appointment-reminder"
 
 
 def test_schemas_fit_structured_outputs():
@@ -106,6 +110,21 @@ def test_pipeline_promotes_the_claim_status_product(tmp_path):
     assert "agent:implementer" in actors
     assert "agent:test-author" in actors
     assert "system:promotion" in actors
+
+
+def test_pipeline_promotes_the_appointment_reminder(tmp_path):
+    result = run_from_files(
+        runs_dir=tmp_path,
+        backlog_file=APPT_BACKLOG,
+        plan_file=APPT_PLAN,
+        design_file=APPT_DESIGN,
+        pattern_file=PATTERN,
+        impl_dir=APPT_IMPL,
+    )
+    assert result.status == "promoted", result.message
+    workspace = result.run_dir / "workspace"
+    assert head(workspace, "prod") == result.prod_sha
+    assert current_branch(workspace) == "build"
 
 
 def test_a_failing_product_test_does_not_move_prod(tmp_path):
