@@ -28,12 +28,13 @@ jobs:
           version: "0.13.7"
           enable-cache: false
 
-      # CycloneDX 1.5, from the lockfile, of what the product installs (no dev tools). uv marks
-      # this export as a preview feature.
+      # CycloneDX 1.5, from the lockfile, of what the engine can install: every optional extra
+      # (Bedrock) included, no dev tools. uv marks this export as a preview feature.
       - name: Write the SBOM
         run: |
           mkdir -p sbom
-          uv export --locked --no-dev --format cyclonedx1.5 --preview-features sbom-export \
+          uv export --locked --no-dev --all-extras --format cyclonedx1.5 \
+            --preview-features sbom-export \
             --output-file sbom/vigilant-engine.cdx.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

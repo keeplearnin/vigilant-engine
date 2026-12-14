@@ -142,6 +142,50 @@ def test_the_scan_covers_both_lockfiles_on_the_product_s_python():
     assert not any(s.startswith("pip-audit") for s in specs)
 
 
+def test_the_scan_audits_every_locked_package_extras_included():
+    """The engine has an optional extra (bedrock: boto3, botocore and their dependencies); an
+    export without --all-extras leaves them out of the scan."""
+    source = SCAN.read_text()
+    assert '"--all-groups"' in source and '"--all-extras"' in source
+
+
+def test_pip_audit_output_is_read_into_findings():
+    scan = _scan()
+    report = {
+        "dependencies": [
+            {"name": "safe", "version": "1.0", "vulns": []},
+            {
+                "name": "orjson",
+                "version": "3.13.0",
+                "vulns": [{"id": "PYSEC-1", "aliases": ["CVE-1"], "fix_versions": []}],
+            },
+        ]
+    }
+    findings = scan.read_findings("vigilant-engine", report, expected={"safe", "orjson"})
+    assert findings == [_finding(scan)._replace(version="3.13.0")]
+
+
+@pytest.mark.parametrize("missing", ["id", "package", "reason", "added", "expires"])
+def test_an_exception_missing_a_field_is_refused(missing):
+    scan = _scan()
+    entry = {
+        "id": "PYSEC-1",
+        "package": "orjson",
+        "reason": "r",
+        "added": "2026-12-14",
+        "expires": "2027-01-13",
+    }
+    del entry[missing]
+    with pytest.raises(ValueError):
+        scan.parse_exceptions({"exceptions": [entry]})
+
+
+def test_an_exception_nothing_matches_is_reported_for_removal_but_does_not_fail():
+    scan = _scan()
+    failures, warnings = scan.evaluate([], _exception(scan), TODAY)
+    assert failures == [] and any("PYSEC-1" in w for w in warnings)
+
+
 # --- Workflows -------------------------------------------------------------------------------
 
 
@@ -154,6 +198,10 @@ def _load(path: Path) -> dict:
 ALL_WORKFLOWS = sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")])
 
 
+def test_there_are_workflows_to_check():
+    assert {p.name for p in ALL_WORKFLOWS} >= {"ci.yml", "supply-chain.yml"}
+
+
 @pytest.mark.parametrize("path", ALL_WORKFLOWS, ids=lambda p: p.name)
 def test_every_workflow_pins_actions_holds_a_read_only_token_and_keeps_no_credentials(path):
     data = _load(path)
@@ -163,6 +211,7 @@ def test_every_workflow_pins_actions_holds_a_read_only_token_and_keeps_no_creden
     text = path.read_text()
     for job in data["jobs"].values():
         assert "permissions" not in job
+        assert "uses" not in job or PINNED.match(job["uses"]), job.get("uses")
         assert isinstance(job.get("timeout-minutes"), int)
         for step in job.get("steps", []):
             assert "${{" not in step.get("run", "")
@@ -186,7 +235,7 @@ def test_the_scan_runs_on_every_pull_request_on_main_and_weekly_and_publishes_th
     syncs = [r for r in runs if "uv sync" in r]
     assert syncs and all("--locked" in r and "--no-build" in r for r in syncs)
     sbom = [r for r in runs if "--format cyclonedx1.5" in r]
-    assert sbom and all("--locked" in r and "--no-dev" in r for r in sbom)
+    assert sbom and all("--locked" in r and "--no-dev" in r and "--all-extras" in r for r in sbom)
     for r in runs:
         assert not re.search(r"\b(pip3?\s+install|uv\s+pip|uvx\b|uv\s+tool|uv\s+add)", r), r
     uploads = [s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
