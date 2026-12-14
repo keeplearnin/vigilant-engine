@@ -29,7 +29,8 @@ flowchart LR
 - Verify passing is not enough: a person listed in `governance/release-approvers.json` must
   sign the release (Ed25519) over the run, the verified commit, the verify record's hash and
   the evidence log's head as they reviewed it. Promotion checks the signature, that nothing it
-  covers changed, and that the approver took no part in the run. See
+  covers changed, and that the approver took no part in the run, starting it included (the
+  run records who ran `pipeline run` by their operating-system login, which is self-asserted). See
   [ADR-0012](../adr/0012-signed-release-approval-and-keyed-evidence.md).
 - A failing test does not move `prod`.
 

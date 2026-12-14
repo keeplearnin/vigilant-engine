@@ -120,6 +120,7 @@ def test_pipeline_promotes_the_claim_status_product(tmp_path):
         design_file=DESIGN,
         pattern_file=PATTERN,
         impl_dir=IMPL,
+        requested_by="human:dev-test",
     )
     prod = _approve_and_promote(result)
     workspace = result.run_dir / "workspace"
@@ -141,6 +142,7 @@ def test_pipeline_promotes_the_appointment_reminder(tmp_path):
         design_file=APPT_DESIGN,
         pattern_file=PATTERN,
         impl_dir=APPT_IMPL,
+        requested_by="human:dev-test",
     )
     prod = _approve_and_promote(result)
     workspace = result.run_dir / "workspace"
@@ -163,6 +165,7 @@ def test_a_failing_product_test_does_not_move_prod(tmp_path):
         design_file=DESIGN,
         pattern_file=PATTERN,
         impl_dir=broken,
+        requested_by="human:dev-test",
     )
     assert result.status == "blocked"
     assert result.prod_sha is None
