@@ -2,7 +2,7 @@
 
 A local control plane for spec-driven delivery. Agents draft the backlog, the plan, the design, the source, and the tests. Deterministic gates decide whether any of that can move forward. Only promotion fast-forwards a `prod` branch, and only after pytest passes on the recorded commit and a person who took no part in the run signs the release.
 
-Python 3.12. The target design, including pieces this build does not run yet, is in [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md).
+Python 3.12. Start with this README and [ADR-0012](docs/adr/0012-signed-release-approval-and-keyed-evidence.md): together they describe what this build runs. [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) and the [Hartford pack](docs/engagements/the-hartford/) are designs, including pieces this build does not run.
 
 ## What runs
 
