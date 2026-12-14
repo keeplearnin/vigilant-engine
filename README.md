@@ -94,7 +94,7 @@ The same pipeline command promotes the appointment reminder. Swap the backlog, p
 
 The running engine is the lifecycle above: gates, a hash-chained log, a `build` branch the agents commit on, and a `prod` branch only promotion can move, with a person's signed release approval.
 
-The repository holds itself to the same standard. Every pull request, every push to `main` and a weekly run scan both lockfiles for known vulnerabilities and keep a CycloneDX SBOM. The ruleset `main` should have is committed in `.github/rulesets/main.json`: a pull request, both CI jobs required and no bypass. It isn't applied yet, and while there is one maintainer it requires no review, which is a recorded governance exception ([ADR-0013](docs/adr/0013-supply-chain-and-rulesets.md)).
+The repository holds itself to the same standard. Every pull request, every push to `main` and a weekly run scan both lockfiles for known vulnerabilities and keep a CycloneDX SBOM. The ruleset for `main` is committed in `.github/rulesets/main.json`: a pull request, both CI jobs required, merge commits only, no deletion or force push and no bypass. GitHub has enforced it since 14 December 2026. While there is one maintainer it requires no review, CODEOWNERS doesn't bind, and the owner can edit the ruleset in GitHub, which is a recorded governance exception ([ADR-0013](docs/adr/0013-supply-chain-and-rulesets.md)).
 
 How that lifecycle lines up with [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), and which four skills we vendored, is the [page](one-pager/index.html) and the [article](one-pager/article.html).
 
