@@ -34,6 +34,7 @@ def verified(tmp_path):
         design_file=DESIGN,
         pattern_file=PATTERN,
         impl_dir=IMPL,
+        requested_by="human:dev-test",
     )
     return result
 
@@ -123,6 +124,7 @@ def test_a_demo_key_approves_nothing_in_a_deployment(tmp_path, monkeypatch):
         design_file=DESIGN,
         pattern_file=PATTERN,
         impl_dir=IMPL,
+        requested_by="human:dev-test",
     )
     store, workspace = _store(result)
     with pytest.raises(ValueError, match="demo key"):
@@ -180,3 +182,48 @@ def test_the_cli_runs_the_release_steps(tmp_path):
     store, workspace = RunStore.open(run), run / "workspace"
     assert head(workspace, "prod") == head(workspace, "build")
     assert store.events.verify()[0]
+
+
+def test_the_person_who_ran_the_pipeline_cannot_approve_its_release(tmp_path):
+    """The run records who started it, so the initiator can't sign their own release."""
+    login = load_approvers()[APPROVER]["login"]
+    result = run_from_files(
+        runs_dir=tmp_path,
+        backlog_file=BACKLOG,
+        plan_file=PLAN,
+        design_file=DESIGN,
+        pattern_file=PATTERN,
+        impl_dir=IMPL,
+        requested_by=f"human:{login}",
+    )
+    store, workspace = _store(result)
+    started = next(e for e in store.events.events() if e["type"] == "run.started")
+    assert started["actor"] == f"human:{login}"
+    with pytest.raises(ValueError, match="took part"):
+        approve_release(store, workspace, APPROVER, demo_private_key(APPROVER))
+
+
+def test_the_cli_records_who_ran_the_pipeline(tmp_path, monkeypatch):
+    import io
+
+    from vigilant_engine.interfaces.cli import build_parser, cmd_pipeline, cmd_release
+
+    login = load_approvers()[APPROVER]["login"]
+    monkeypatch.setattr("getpass.getuser", lambda: login)
+    parser = build_parser()
+    out = io.StringIO()
+    args = parser.parse_args(
+        [
+            "pipeline", "run",
+            "--backlog-file", str(BACKLOG), "--plan-file", str(PLAN),
+            "--design-file", str(DESIGN), "--pattern-file", str(PATTERN),
+            "--impl-dir", str(IMPL), "--runs-dir", str(tmp_path),
+        ]
+    )  # fmt: skip
+    assert cmd_pipeline(args, out) == 0
+    run = next(tmp_path.iterdir())
+    approve = parser.parse_args(
+        ["release", "approve", "--run", str(run), "--as", APPROVER, "--demo"]
+    )
+    assert cmd_release(approve, out) == 2
+    assert "took part" in out.getvalue()

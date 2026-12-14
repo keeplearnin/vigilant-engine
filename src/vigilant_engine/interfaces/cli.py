@@ -784,6 +784,8 @@ def cmd_pipeline(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
             design_file=args.design_file,
             pattern_file=args.pattern_file,
             impl_dir=args.impl_dir,
+            # Self-asserted: the OS login, which the environment controls (ADR-0012).
+            requested_by=f"human:{getpass.getuser()}",
         )
     except (ValidationError, json.JSONDecodeError) as exc:
         print(f"A reviewed file did not match its schema: {exc}", file=out)

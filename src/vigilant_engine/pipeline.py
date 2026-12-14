@@ -42,14 +42,17 @@ def run_from_files(
     design_file: Path,
     pattern_file: Path,
     impl_dir: Path,
+    requested_by: str,
 ) -> PipelineResult:
+    """requested_by is who started the run, as an actor (``human:<login>``). It is recorded on
+    run.started, so that person can't approve the run's release (ship/release.py)."""
     backlog = Backlog.model_validate_json(backlog_file.read_text(encoding="utf-8"))
     store = RunStore(runs_dir)
     store.write_json("backlog.json", backlog.model_dump())
     store.write_text("idea.md", backlog.problem_statement)
     store.events.append(
         "run.started",
-        actor="system:pipeline",
+        actor=requested_by,
         payload={
             "backlog_digest": digest(backlog.model_dump()),
             "source": "files",
