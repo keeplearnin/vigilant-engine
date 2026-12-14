@@ -36,9 +36,13 @@ would pass.
 - `VIGILANT_RELEASE_APPROVERS` can point at another approver list, so whoever controls the
   engine's environment controls who may approve. A deployment sets it in managed configuration
   the run's requester can't change; nothing here enforces that.
-- Separation of duties is checked against the logins the run recorded (`human:<login>`). Work
-  done outside the run, or under another login, isn't seen; the identity system has to make the
-  login mean one person.
+- Separation of duties is checked against the logins the run recorded (`human:<login>`),
+  including who started it: `pipeline run` records the person who ran it on `run.started`
+  (added after a review found the initiator could approve their own release). Work done outside
+  the run, or under another login, isn't seen. The login is self-asserted: the CLI takes it from
+  the operating system (`getpass.getuser()`), which the environment controls, so until an
+  identity provider vouches for it, separation of duties stops honest mistakes, not someone
+  determined to approve their own change.
 - The key holder can still rewrite the evidence log; only a head recorded elsewhere (the
   approval's `evidence_head`, or `verify --expect-head`) catches that. Anchoring heads in
   write-once storage is not built.
