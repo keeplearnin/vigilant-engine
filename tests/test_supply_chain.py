@@ -8,7 +8,8 @@
   credentials.
 - .github/rulesets/main.json is the ruleset main should have (ADR 0013). Whether GitHub holds it
   is a repository setting these tests can't see. GitHub has enforced it on main since 14 December
-  2026; the independent verifier compares the rules in force with this file daily.
+  2026; the independent verifier checks daily that its pull request, required checks and
+  deletion and force-push blocks are in force.
 """
 
 from __future__ import annotations
