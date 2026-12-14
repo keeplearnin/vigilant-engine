@@ -1,0 +1,12 @@
+[project]
+name = "vigilant-engine-supply-chain"
+version = "0.1.0"
+description = "CI-only tools for the dependency scan. Kept out of the main lockfile so the dependency scan stays separate from what the product installs."
+requires-python = ">=3.12"
+dependencies = [
+    "pip-audit==2.10.1",
+    "pyyaml==6.0.3",
+]
+
+[tool.uv]
+package = false
