@@ -22,7 +22,11 @@ bedrock = ["anthropic[bedrock]>=2.10,<3"]
 vigilant = "vigilant_engine.interfaces.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = [
+    "pytest>=8",
+    "pyyaml==6.0.3",
+    "ruff>=0.6",
+]
 
 [build-system]
 requires = ["hatchling"]
