@@ -88,7 +88,7 @@ The same pipeline command promotes the appointment reminder. Swap the backlog, p
 
 ## Roadmap
 
-[`ROADMAP.md`](ROADMAP.md) is *Bounded Autonomy*, the plan from 14 December 2026 to 12 March 2027, shared with [hall-monitor](https://github.com/keeplearnin/hall-monitor): the Bounded Autonomy Standard's eleven acceptance criteria, an independent verifier, and one governance core both projects use. For this repository it means CI and CODEOWNERS, a signed release approval by someone other than the run's author before promotion, a keyed evidence chain, model calls through the governed path, and AI-written tests run in a sandbox with no network. None of these is built yet.
+[`ROADMAP.md`](ROADMAP.md) is *Bounded Autonomy*, the plan from 14 December 2026 to 12 March 2027, shared with [hall-monitor](https://github.com/keeplearnin/hall-monitor): the Bounded Autonomy Standard's eleven acceptance criteria, an independent verifier, and one governance core both projects use. It is planned as five releases, each built for a named adopter and ending in a demo and an exit check. CI, CODEOWNERS, a dependency scan with an SBOM, and a signed release approval by someone who took no part in the run are already built. Release R3 ("Govern AI code changes") is this repository's turn: working against an existing repository and its pull requests, the evidence key required by default (today the log is keyed when a key is set, and a key is required only in deployment mode), model calls through the governed path, and AI-written tests run in a sandbox with no network. Those are not built yet.
 
 ## Where the rest of the design lives
 
