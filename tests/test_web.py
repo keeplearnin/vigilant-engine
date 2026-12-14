@@ -16,8 +16,15 @@ from vigilant_engine.llm import LLMError
 
 from .conftest import FULL_HIERARCHY, FakeJira, FakeLLM
 
-QUESTIONS = {"questions": [{"question": "Which users?", "why_it_matters": "Scope",
-                            "default_assumption": "Policyholders"}]}
+QUESTIONS = {
+    "questions": [
+        {
+            "question": "Which users?",
+            "why_it_matters": "Scope",
+            "default_assumption": "Policyholders",
+        }
+    ]
+}
 
 
 class Harness:
@@ -29,23 +36,28 @@ class Harness:
         (standards / "security-identity.md").write_text("# Standards: identity\n\nNotify owners.")
         (standards / "TEMPLATE.md").write_text("# template")
         config = WebConfig(
-            runs_dir=tmp_path / "runs", standards_dir=standards, inline_jobs=True,
-            llm_factory=lambda: self.llm, jira_factory=self._jira,
-            jira_base_url="https://example.atlassian.net", allowed_hosts={"testserver"})
+            runs_dir=tmp_path / "runs",
+            standards_dir=standards,
+            inline_jobs=True,
+            llm_factory=lambda: self.llm,
+            jira_factory=self._jira,
+            jira_base_url="https://example.atlassian.net",
+            allowed_hosts={"testserver"},
+        )
         self.client = TestClient(create_app(config))
         self.runs = tmp_path / "runs"
 
     def _jira(self):
         cfg = JiraConfig(base_url="https://example.atlassian.net", email="a@b.c", api_token="t")
-        return JiraClient(cfg, transport=httpx.MockTransport(self.jira.handler),
-                          sleep=lambda s: None)
+        return JiraClient(
+            cfg, transport=httpx.MockTransport(self.jira.handler), sleep=lambda s: None
+        )
 
     def csrf(self, path="/new") -> str:
         return re.search(r'name="csrf" value="([^"]+)"', self.client.get(path).text).group(1)
 
     def post(self, path, data, follow=True):
-        return self.client.post(path, data={"csrf": self.csrf(), **data},
-                                follow_redirects=follow)
+        return self.client.post(path, data={"csrf": self.csrf(), **data}, follow_redirects=follow)
 
     def start(self, idea="Let customers track claims", **extra):
         response = self.post("/new", {"idea": idea, **extra}, follow=False)
@@ -55,12 +67,14 @@ class Harness:
 
 # --- safety -----------------------------------------------------------------------------------
 
+
 def test_rejects_foreign_host_missing_token_and_cross_site(tmp_path):
     h = Harness(tmp_path, [])
     assert h.client.get("/", headers={"host": "evil.example"}).status_code == 403
     assert h.client.post("/new", data={"idea": "x"}).status_code == 403
-    response = h.client.post("/new", data={"idea": "x", "csrf": h.csrf()},
-                             headers={"origin": "https://evil.example"})
+    response = h.client.post(
+        "/new", data={"idea": "x", "csrf": h.csrf()}, headers={"origin": "https://evil.example"}
+    )
     assert response.status_code == 403
     assert "frame-ancestors 'none'" in h.client.get("/").headers["content-security-policy"]
 
@@ -82,6 +96,7 @@ def test_unknown_or_malformed_run_ids_are_404(tmp_path):
 
 # --- full flow ------------------------------------------------------------------------------
 
+
 def test_idea_to_jira_through_the_ui(tmp_path, backlog_dict):
     h = Harness(tmp_path, [QUESTIONS, backlog_dict])
     assert "No runs yet" in h.client.get("/").text
@@ -89,7 +104,7 @@ def test_idea_to_jira_through_the_ui(tmp_path, backlog_dict):
     run_id = h.start(clarify="on", standards="security-identity", users="Policyholders")
     page = h.client.get(f"/runs/{run_id}").text
     assert "A few questions first" in page and "Which users?" in page
-    assert "Notify owners." in h.llm.requests[0]["preamble"]   # standards sent as context
+    assert "Notify owners." in h.llm.requests[0]["preamble"]  # standards sent as context
     assert "Policyholders" in h.llm.requests[0]["preamble"]
 
     page = h.post(f"/runs/{run_id}/answers", {"answer_0": ""}).text
@@ -100,15 +115,19 @@ def test_idea_to_jira_through_the_ui(tmp_path, backlog_dict):
     assert "Plan for CLM" in page and "Approve and create 6 issues" in page
     digest = re.search(r'name="plan_digest" value="([^"]+)"', page).group(1)
 
-    page = h.post(f"/runs/{run_id}/approve", {"plan_digest": digest, "approver": "Hari",
-                                              "confirm_project": "WRONG"}).text
+    page = h.post(
+        f"/runs/{run_id}/approve",
+        {"plan_digest": digest, "approver": "Hari", "confirm_project": "WRONG"},
+    ).text
     assert "Not approved" in page and h.jira.created == []
 
-    page = h.post(f"/runs/{run_id}/approve", {"plan_digest": digest, "approver": "Hari",
-                                              "confirm_project": "CLM"}).text
+    page = h.post(
+        f"/runs/{run_id}/approve",
+        {"plan_digest": digest, "approver": "Hari", "confirm_project": "CLM"},
+    ).text
     assert len(h.jira.created) == 6 and "published" in page
     assert "https://example.atlassian.net/browse/CLM-1" in page
-    approval = re.search(r'(sha256:[0-9a-f]{64})</span>', page).group(1)
+    approval = re.search(r"(sha256:[0-9a-f]{64})</span>", page).group(1)
     assert all(approval in json.dumps(i["description"]) for i in h.jira.created)
 
     page = h.post(f"/runs/{run_id}/verify", {"expect_head": approval}).text
@@ -122,15 +141,24 @@ def test_editing_a_story_reruns_gate_and_invalidates_preview(tmp_path, backlog_d
     page = h.post(f"/runs/{run_id}/preview", {"project": "CLM"}).text
     digest = re.search(r'name="plan_digest" value="([^"]+)"', page).group(1)
 
-    page = h.post(f"/runs/{run_id}/stories/story-view-status", {
-        "title": "View claim status", "user_story": "Show status", "description": "",
-        "story_points": "3", "priority": "must",
-        "criteria": "Given a claim | When I look | Then I see it\nGiven x | When y | Then z"}).text
-    assert "Blocked" in page and "user-story-format" in page   # gate ran again
+    page = h.post(
+        f"/runs/{run_id}/stories/story-view-status",
+        {
+            "title": "View claim status",
+            "user_story": "Show status",
+            "description": "",
+            "story_points": "3",
+            "priority": "must",
+            "criteria": "Given a claim | When I look | Then I see it\nGiven x | When y | Then z",
+        },
+    ).text
+    assert "Blocked" in page and "user-story-format" in page  # gate ran again
     assert "Fix the quality-gate errors above first" in page
 
-    page = h.post(f"/runs/{run_id}/approve", {"plan_digest": digest, "approver": "Hari",
-                                              "confirm_project": "CLM"}).text
+    page = h.post(
+        f"/runs/{run_id}/approve",
+        {"plan_digest": digest, "approver": "Hari", "confirm_project": "CLM"},
+    ).text
     assert "Not approved" in page or "Preview the Jira plan first" in page
     assert h.jira.created == []
 
@@ -138,9 +166,17 @@ def test_editing_a_story_reruns_gate_and_invalidates_preview(tmp_path, backlog_d
 def test_bad_criteria_are_explained_not_saved(tmp_path, backlog_dict):
     h = Harness(tmp_path, [backlog_dict])
     run_id = h.start()
-    page = h.post(f"/runs/{run_id}/stories/story-view-status", {
-        "title": "t", "user_story": "As a user, I want x, so that y", "description": "",
-        "story_points": "3", "priority": "must", "criteria": "just one part"}).text
+    page = h.post(
+        f"/runs/{run_id}/stories/story-view-status",
+        {
+            "title": "t",
+            "user_story": "As a user, I want x, so that y",
+            "description": "",
+            "story_points": "3",
+            "priority": "must",
+            "criteria": "just one part",
+        },
+    ).text
     assert "Not saved" in page and "three parts" in page
 
 
@@ -161,7 +197,7 @@ def test_planning_failure_offers_retry(tmp_path):
     page = h.client.get(f"/runs/{run_id}").text
     assert "Planning stopped" in page and f"/new?source={run_id}" in page
     retry = h.client.get(f"/new?source={run_id}").text
-    assert "Let customers track claims" in retry   # form refilled from the failed run
+    assert "Let customers track claims" in retry  # form refilled from the failed run
 
 
 def test_status_endpoint_and_standards_page(tmp_path, backlog_dict):
@@ -177,8 +213,14 @@ def test_missing_claude_key_is_explained(tmp_path, monkeypatch):
     for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_FEDERATION_RULE_ID"):
         monkeypatch.delenv(var, raising=False)
     (tmp_path / "standards").mkdir()
-    app = create_app(WebConfig(runs_dir=tmp_path / "runs2", standards_dir=tmp_path / "standards",
-                               inline_jobs=True, allowed_hosts={"testserver"}))
+    app = create_app(
+        WebConfig(
+            runs_dir=tmp_path / "runs2",
+            standards_dir=tmp_path / "standards",
+            inline_jobs=True,
+            allowed_hosts={"testserver"},
+        )
+    )
     client = TestClient(app)
     token = re.search(r'name="csrf" value="([^"]+)"', client.get("/new").text).group(1)
     page = client.post("/new", data={"csrf": token, "idea": "x"}).text

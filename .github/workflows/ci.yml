@@ -14,27 +14,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # Pinned to commits (a tag can be moved); no token left on disk for later steps.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Pinned to a commit (a tag can be moved); no token left on disk for later steps.
+      # Same pins as hall-monitor's CI.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.7"
           enable-cache: true
 
-      # Exactly the lockfile, hashes checked.
+      # Exactly the committed lockfile, hashes checked.
       - name: Install dependencies
         run: uv sync --locked
 
       - name: Lint
         run: uv run ruff check .
 
-      # No format check yet: much of the existing code and tests predates `ruff format` and isn't
-      # formatted; turning the check on is a separate, whole-repo change.
+      - name: Check formatting
+        run: uv run ruff format --check .
 
-      # Offline: the tests fake the model client and Jira, so no keys or network are needed.
-      # They include the release-approval and keyed-evidence tests.
+      # Offline: no model or Jira calls (tests use fakes), so no secrets are given to this job.
       - name: Tests
         run: uv run pytest -q

@@ -17,13 +17,19 @@ def _story(ref: str, depends_on: list[str] | None = None, points: int = 3) -> di
         "title": f"Story {ref}",
         "kind": "user",
         "user_story": "As a policyholder, I want to see my claim status, so that I know what "
-                      "happens next.",
+        "happens next.",
         "description": "Show the current claim stage and the next expected step.",
         "acceptance_criteria": [
-            {"given": "an open claim", "when": "I open the status page",
-             "then": "I see the current stage"},
-            {"given": "a claim waiting on documents", "when": "I open the status page",
-             "then": "I see which documents are missing"},
+            {
+                "given": "an open claim",
+                "when": "I open the status page",
+                "then": "I see the current stage",
+            },
+            {
+                "given": "a claim waiting on documents",
+                "when": "I open the status page",
+                "then": "I see which documents are missing",
+            },
         ],
         "story_points": points,
         "priority": "must",
@@ -54,8 +60,10 @@ def sample_backlog() -> dict[str, Any]:
                         "description": "A page showing claim progress.",
                         "benefit_hypothesis": "Visible progress reduces anxiety and calls.",
                         "priority": "must",
-                        "stories": [_story("story-view-status"),
-                                    _story("story-missing-docs", ["story-view-status"], 5)],
+                        "stories": [
+                            _story("story-view-status"),
+                            _story("story-missing-docs", ["story-view-status"], 5),
+                        ],
                     },
                     {
                         "ref": "feat-alerts",
@@ -87,6 +95,7 @@ def make_backlog(backlog_dict):
         if mutate:
             mutate(data)
         return data
+
     return _make
 
 
@@ -104,8 +113,12 @@ class FakeLLM:
         answer = self.answers.pop(0)
         if isinstance(answer, BaseException):
             raise answer
-        return LLMResult(text=json.dumps(answer), model=self.model, stop_reason="end_turn",
-                         usage={"input_tokens": 10, "output_tokens": 20})
+        return LLMResult(
+            text=json.dumps(answer),
+            model=self.model,
+            stop_reason="end_turn",
+            usage={"input_tokens": 10, "output_tokens": 20},
+        )
 
 
 class FakeJira:
@@ -122,8 +135,12 @@ class FakeJira:
     `get_script` scripts GET /project calls: ok, 503, read_timeout.
     """
 
-    def __init__(self, issue_types: list[dict[str, Any]], post_script: list[str] | None = None,
-                 get_script: list[str] | None = None):
+    def __init__(
+        self,
+        issue_types: list[dict[str, Any]],
+        post_script: list[str] | None = None,
+        get_script: list[str] | None = None,
+    ):
         self.issue_types = issue_types
         self.created: list[dict[str, Any]] = []
         self.post_script = list(post_script or [])
@@ -151,9 +168,11 @@ class FakeJira:
         if path == "/rest/api/3/search/jql" and request.method == "POST":
             body = json.loads(request.content)
             label = re.search(r'labels = "([^"]+)"', body["jql"]).group(1)
-            hits = [{"key": i["key"], "fields": {"summary": i["summary"],
-                                                 "issuetype": i["issuetype"]}}
-                    for i in self.created if label in i.get("labels", [])]
+            hits = [
+                {"key": i["key"], "fields": {"summary": i["summary"], "issuetype": i["issuetype"]}}
+                for i in self.created
+                if label in i.get("labels", [])
+            ]
             return httpx.Response(200, json={"issues": hits, "isLast": True})
         if path == "/rest/api/3/issue" and request.method == "POST":
             action = self.post_script.pop(0) if self.post_script else "ok"

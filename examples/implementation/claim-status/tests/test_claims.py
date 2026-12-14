@@ -22,8 +22,13 @@ def test_no_updates_sends_nothing_and_records_the_decision():
     store.capture("none", EVENT, "web")
     template = review_template("stage", PLAIN)
     message, decision = notify(
-        store, stage="adjuster assigned", next_step="They will review the claim.",
-        event_at=EVENT, now="2026-12-10T15:10:00+00:00", template=template, address=ADDRESS,
+        store,
+        stage="adjuster assigned",
+        next_step="They will review the claim.",
+        event_at=EVENT,
+        now="2026-12-10T15:10:00+00:00",
+        template=template,
+        address=ADDRESS,
     )
     assert message is None
     assert decision.outcome == "suppress"
@@ -40,8 +45,13 @@ def test_a_new_choice_applies_next_and_keeps_the_previous_one():
     assert store.current is not None and store.current.channel == "text"
     template = review_template("stage", PLAIN)
     message, decision = notify(
-        store, stage="adjuster assigned", next_step="They will review the claim.",
-        event_at=EVENT, now="2026-12-10T15:05:00+00:00", template=template, address=ADDRESS,
+        store,
+        stage="adjuster assigned",
+        next_step="They will review the claim.",
+        event_at=EVENT,
+        now="2026-12-10T15:05:00+00:00",
+        template=template,
+        address=ADDRESS,
     )
     assert decision.channel == "text"
     assert decision.outcome == "send"
@@ -55,8 +65,13 @@ def test_opted_in_text_names_the_stage_and_the_next_step_within_15_minutes():
     store.capture("text", "2026-12-10T14:00:00+00:00", "web")
     template = review_template("stage", PLAIN)
     message, decision = notify(
-        store, stage="adjuster assigned", next_step="They will call you.",
-        event_at=EVENT, now="2026-12-10T15:15:00+00:00", template=template, address=ADDRESS,
+        store,
+        stage="adjuster assigned",
+        next_step="They will call you.",
+        event_at=EVENT,
+        now="2026-12-10T15:15:00+00:00",
+        template=template,
+        address=ADDRESS,
     )
     assert decision.outcome == "send"
     assert message is not None
@@ -69,8 +84,13 @@ def test_a_message_after_15_minutes_is_not_sent():
     store.capture("text", EVENT, "web")
     template = review_template("stage", PLAIN)
     message, decision = notify(
-        store, stage="adjuster assigned", next_step="They will call you.",
-        event_at=EVENT, now="2026-12-10T15:16:00+00:00", template=template, address=ADDRESS,
+        store,
+        stage="adjuster assigned",
+        next_step="They will call you.",
+        event_at=EVENT,
+        now="2026-12-10T15:16:00+00:00",
+        template=template,
+        address=ADDRESS,
     )
     assert message is None
     assert decision.outcome == "late"
@@ -83,8 +103,13 @@ def test_jargon_is_not_an_approved_template():
     store = ConsentStore()
     store.capture("text", EVENT, "web")
     message, decision = notify(
-        store, stage="adjuster assigned", next_step="next",
-        event_at=EVENT, now="2026-12-10T15:05:00+00:00", template=template, address=ADDRESS,
+        store,
+        stage="adjuster assigned",
+        next_step="next",
+        event_at=EVENT,
+        now="2026-12-10T15:05:00+00:00",
+        template=template,
+        address=ADDRESS,
     )
     assert message is None
     assert decision.outcome == "blocked"
@@ -93,8 +118,13 @@ def test_jargon_is_not_an_approved_template():
 def test_no_send_without_a_stored_choice():
     template = review_template("stage", PLAIN)
     message, decision = notify(
-        ConsentStore(), stage="adjuster assigned", next_step="next",
-        event_at=EVENT, now="2026-12-10T15:05:00+00:00", template=template, address=ADDRESS,
+        ConsentStore(),
+        stage="adjuster assigned",
+        next_step="next",
+        event_at=EVENT,
+        now="2026-12-10T15:05:00+00:00",
+        template=template,
+        address=ADDRESS,
     )
     assert message is None
     assert decision.outcome == "blocked"
