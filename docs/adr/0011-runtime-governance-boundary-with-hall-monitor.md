@@ -98,7 +98,7 @@ only add refusals and human review, never waive a lifecycle gate.
    agreement), with the token's run, story and tools narrowing, never widening, the manifest.
 
 The packaging choice (a pinned dependency on hall-monitor versus a small extracted governance
-package both import) is open; see below.
+package both import) is decided below: a pinned dependency first.
 
 ## Consequences
 
