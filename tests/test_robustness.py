@@ -23,8 +23,9 @@ from .conftest import FakeLLM
 
 
 def plan(tmp_path, llm, *extra):
-    args = build_parser().parse_args(["intake", "plan", "--idea", "Track claims",
-                                      "--runs-dir", str(tmp_path), *extra])
+    args = build_parser().parse_args(
+        ["intake", "plan", "--idea", "Track claims", "--runs-dir", str(tmp_path), *extra]
+    )
     out = io.StringIO()
     code = cmd_plan(args, llm=llm, out=out)
     dirs = [p for p in tmp_path.iterdir() if p.is_dir()]
@@ -32,13 +33,15 @@ def plan(tmp_path, llm, *extra):
 
 
 def publish(run_dir, *extra, out=None):
-    args = build_parser().parse_args(["intake", "publish", "--run", str(run_dir),
-                                      "--project", "CLM", *extra])
+    args = build_parser().parse_args(
+        ["intake", "publish", "--run", str(run_dir), "--project", "CLM", *extra]
+    )
     out = out or io.StringIO()
     return cmd_publish(args, out=out), out.getvalue()
 
 
 # --- 1. publish uses the limits the run was planned with ---------------------------------
+
 
 def test_publish_honours_plan_limits(tmp_path, backlog_dict, monkeypatch):
     monkeypatch.delenv("JIRA_BASE_URL", raising=False)
@@ -64,6 +67,7 @@ def test_publish_honours_plan_limits(tmp_path, backlog_dict, monkeypatch):
 
 # --- 2. Claude errors in plan give a clear message and a run.failed event ------------------
 
+
 def test_claude_connection_error_is_reported(tmp_path):
     error = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.test"))
     code, run_dir, out = plan(tmp_path, FakeLLM(error))
@@ -73,14 +77,16 @@ def test_claude_connection_error_is_reported(tmp_path):
 
 def test_bad_provider_setup_leaves_no_run_folder(tmp_path, monkeypatch):
     monkeypatch.delenv("AWS_REGION", raising=False)
-    args = build_parser().parse_args(["intake", "plan", "--idea", "x", "--provider", "bedrock",
-                                      "--runs-dir", str(tmp_path)])
+    args = build_parser().parse_args(
+        ["intake", "plan", "--idea", "x", "--provider", "bedrock", "--runs-dir", str(tmp_path)]
+    )
     out = io.StringIO()
     assert cmd_plan(args, out=out) == 1
     assert "Cannot reach Claude" in out.getvalue() and not any(tmp_path.iterdir())
 
 
 # --- 3. a bad backlog.json or run folder gives a clear message -----------------------------
+
 
 def test_invalid_backlog_json_is_explained(tmp_path, backlog_dict, monkeypatch):
     monkeypatch.delenv("JIRA_BASE_URL", raising=False)
@@ -104,6 +110,7 @@ def test_missing_run_folder_is_explained(tmp_path):
 
 
 # --- 4. a damaged event log is reported, never crashes, and is never extended --------------
+
 
 @pytest.mark.parametrize("damage", ["garbage", "drop_hash"])
 def test_verify_reports_damage_instead_of_crashing(tmp_path, damage):
@@ -136,6 +143,7 @@ def test_commands_stop_cleanly_on_damaged_log(tmp_path, backlog_dict, monkeypatc
 
 
 # --- 5. appends do not re-read the whole log -------------------------------------------------
+
 
 def test_append_reads_log_once(tmp_path, monkeypatch):
     log = EventLog(tmp_path / "events.jsonl")
@@ -171,6 +179,7 @@ def broken_story(make_backlog, n_errors=1):
         stories = d["epics"][0]["features"][0]["stories"]
         for s in stories[:n_errors]:
             s["user_story"] = "Show status"
+
     return make_backlog(mutate)
 
 
@@ -183,8 +192,10 @@ def test_best_attempt_is_kept(make_backlog):
 
 def test_failed_repair_keeps_the_draft(make_backlog):
     saved = []
-    planner = BacklogPlanner(FakeLLM(broken_story(make_backlog), LLMError("hit max_tokens")),
-                             on_attempt=lambda n, b, f: saved.append(n))
+    planner = BacklogPlanner(
+        FakeLLM(broken_story(make_backlog), LLMError("hit max_tokens")),
+        on_attempt=lambda n, b, f: saved.append(n),
+    )
     result = planner.plan(IdeaBrief(idea="x"))
     assert result.repair_error and "max_tokens" in result.repair_error
     assert result.backlog.counts()["stories"] == 3 and saved == [1]
@@ -192,8 +203,11 @@ def test_failed_repair_keeps_the_draft(make_backlog):
 
 def test_scope_drop_is_flagged(make_backlog, backlog_dict):
     first = broken_story(make_backlog)
-    shrunk = make_backlog(lambda d: d["epics"][0]["features"][0].update(
-        stories=d["epics"][0]["features"][0]["stories"][:1]))
+    shrunk = make_backlog(
+        lambda d: d["epics"][0]["features"][0].update(
+            stories=d["epics"][0]["features"][0]["stories"][:1]
+        )
+    )
     shrunk["epics"][0]["features"][1]["stories"][0]["depends_on"] = []
     result = BacklogPlanner(FakeLLM(first, shrunk)).plan(IdeaBrief(idea="x"))
     assert any(f.rule == "scope-reduced" for f in result.findings)
@@ -201,6 +215,7 @@ def test_scope_drop_is_flagged(make_backlog, backlog_dict):
 
 def test_size_errors_get_explicit_repair_guidance(backlog_dict):
     from vigilant_engine.intake import Backlog
+
     backlog = Backlog.model_validate(backlog_dict)
     size = repair_prompt(backlog, [Finding("error", "too-many-issues", "backlog", "too many")])
     other = repair_prompt(backlog, [Finding("error", "user-story-format", "s", "format")])
@@ -218,15 +233,17 @@ def test_two_log_instances_keep_the_chain_intact(tmp_path):
     job, request = EventLog(path), EventLog(path)
     job.append("a", actor="t", payload={})
     request.append("b", actor="t", payload={})  # another writer appends
-    job.append("c", actor="t", payload={})      # stale head must be re-read
+    job.append("c", actor="t", payload={})  # stale head must be re-read
     assert EventLog(path).verify()[0]
 
 
 def test_publish_plan_round_trips(backlog_dict, tmp_path):
     from vigilant_engine.intake import Backlog
     from vigilant_engine.integrations.jira import JiraPublisher, PublishOptions, PublishPlan
+
     data = copy.deepcopy(backlog_dict)
     plan = JiraPublisher(None, tmp_path / "m.json").prepare(
-        Backlog.model_validate(data), PublishOptions(project_key="CLM", run_id="r1"))
+        Backlog.model_validate(data), PublishOptions(project_key="CLM", run_id="r1")
+    )
     restored = PublishPlan.from_dict(json.loads(json.dumps(plan.to_dict())))
     assert restored.digest == plan.digest and restored.issues[3].depends_on

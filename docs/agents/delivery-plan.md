@@ -78,22 +78,25 @@ forbidden, every field required, no numeric or length constraints in the schema.
 limits afterwards. `output_schema()` is reused so the structured-output subset is checked once.
 
 ```python
-class Component:          # kind: service | ui | data | integration | job
+class Component:  # kind: service | ui | data | integration | job
     ref, name, responsibility, kind
 
-class SliceCriterion:     # a pointer, not a rewritten acceptance criterion
-    story_ref             # a story in this slice
-    criterion_index       # 1-based index into that story's acceptance_criteria
-    proof                 # how this slice demonstrates that criterion
+
+class SliceCriterion:  # a pointer, not a rewritten acceptance criterion
+    story_ref  # a story in this slice
+    criterion_index  # 1-based index into that story's acceptance_criteria
+    proof  # how this slice demonstrates that criterion
+
 
 class Slice:
     ref, title, intent
-    story_refs            # backlog story refs, each story in at most one slice
-    proves                # SliceCriterion, covering every criterion of every included story
-    depends_on            # other slice refs
-    components            # component refs
+    story_refs  # backlog story refs, each story in at most one slice
+    proves  # SliceCriterion, covering every criterion of every included story
+    depends_on  # other slice refs
+    components  # component refs
     test_strategy
-    risk_notes            # advisory; can only add caution
+    risk_notes  # advisory; can only add caution
+
 
 class DeliveryDraft:
     summary
@@ -101,7 +104,7 @@ class DeliveryDraft:
     slices
     assumptions
     open_questions
-    out_of_scope          # includes every deferred story ref, plus anything else left out
+    out_of_scope  # includes every deferred story ref, plus anything else left out
     definition_of_done
 ```
 
