@@ -190,6 +190,21 @@ def build_parser() -> argparse.ArgumentParser:
     prun.add_argument("--pattern-file", type=Path, required=True)
     prun.add_argument("--impl-dir", type=Path, required=True)
     prun.add_argument("--runs-dir", type=Path, default=Path("runs"))
+
+    release = sub.add_parser("release", help="Approve a verified release, then move prod")
+    release_cmds = release.add_subparsers(dest="command", required=True)
+    rapprove = release_cmds.add_parser(
+        "approve", help="Sign the verified commit as a release approver (not a run participant)"
+    )
+    rapprove.add_argument("--run", type=Path, required=True)
+    rapprove.add_argument("--as", dest="approver", required=True, help="Release approver ID")
+    keys = rapprove.add_mutually_exclusive_group(required=True)
+    keys.add_argument("--key", type=Path, help="Ed25519 private key (PEM)")
+    keys.add_argument(
+        "--demo", action="store_true", help="Sign with the public demo key (not in a deployment)"
+    )
+    rpromote = release_cmds.add_parser("promote", help="Move prod if a valid approval covers it")
+    rpromote.add_argument("--run", type=Path, required=True)
     return parser
 
 
@@ -777,7 +792,34 @@ def cmd_pipeline(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
     print(f"Run: {result.run_dir}", file=out)
     if result.prod_sha:
         print(f"Prod: {result.prod_sha}", file=out)
-    return EXIT_OK if result.status == "promoted" else EXIT_BLOCKED
+    return EXIT_OK if result.status == "awaiting_release_approval" else EXIT_BLOCKED
+
+
+def cmd_release(args: argparse.Namespace, out: TextIO = sys.stdout) -> int:
+    from ..ship.promote import promote
+    from ..ship.release import approve_release, demo_private_key, load_private_key
+
+    try:
+        store = RunStore.open(args.run)
+    except FileNotFoundError:
+        print(f"Run folder {args.run} was not found.", file=out)
+        return EXIT_ERROR
+    workspace = store.path("workspace")
+    if args.command == "approve":
+        try:
+            key = demo_private_key(args.approver) if args.demo else load_private_key(args.key)
+            approve_release(store, workspace, args.approver, key)
+        except (OSError, ValueError) as exc:
+            print(f"Not approved: {exc}", file=out)
+            return EXIT_BLOCKED
+        print(
+            f"Release approved by {args.approver}. Prod moves on `vigilant release promote`.",
+            file=out,
+        )
+        return EXIT_OK
+    ok, message = promote(workspace, store)
+    print(message, file=out)
+    return EXIT_OK if ok else EXIT_BLOCKED
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -806,6 +848,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_test(args)
         if args.area == "pipeline":
             return cmd_pipeline(args)
+        if args.area == "release":
+            return cmd_release(args)
         print(f"Unknown command {args.area}.", file=sys.stderr)
         return EXIT_ERROR
     except EvidenceError as exc:

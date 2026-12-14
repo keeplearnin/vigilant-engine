@@ -1,6 +1,6 @@
 # vigilant-engine
 
-A local control plane for spec-driven delivery. Agents draft the backlog, the plan, the design, the source, and the tests. Deterministic gates decide whether any of that can move forward. Only promotion fast-forwards a `prod` branch, and only after pytest passes on the recorded commit.
+A local control plane for spec-driven delivery. Agents draft the backlog, the plan, the design, the source, and the tests. Deterministic gates decide whether any of that can move forward. Only promotion fast-forwards a `prod` branch, and only after pytest passes on the recorded commit and a person who took no part in the run signs the release.
 
 Python 3.12. The target design, including pieces this build does not run yet, is in [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md).
 
@@ -13,7 +13,8 @@ flowchart LR
     D --> V[Develop on build]
     V --> T[Test on build]
     T --> Y[pytest on that commit]
-    Y -- pass --> R[Fast-forward prod]
+    Y -- pass --> A[Release approver signs]
+    A --> R[Fast-forward prod]
     Y -- fail --> X([prod stays put])
 ```
 
@@ -25,9 +26,9 @@ flowchart LR
 | [Design](docs/agents/design.md) | `vigilant design draft` | The plan bound to an architecture pattern: every participant, invariant, collaboration, and data record, and a seam for each deferred story. |
 | [Develop](docs/agents/develop.md) | `vigilant develop draft` | Python under `src/` only, committed on `build`. A commit on `prod` is refused. |
 | [Test](docs/agents/test-author.md) | `vigilant test draft` | Python under `tests/` only, for stories the plan placed. Each criterion is named in a test that really asserts it. |
-| [Ship](docs/agents/ship.md) | `vigilant pipeline run` | Pytest runs against an export of the `build` commit, with no `.git` directory and without the user environment. `prod` fast-forwards only when that record matches the commit. |
+| [Ship](docs/agents/ship.md) | `vigilant pipeline run` | Pytest runs against an export of the `build` commit, with no `.git` directory and without the user environment. `prod` fast-forwards only when that record matches the commit and a listed release approver, who took no part in the run, has signed that commit and record (`vigilant release approve`, then `vigilant release promote`). |
 
-Each run folder holds a hash-chained `events.jsonl`. `vigilant intake verify --run <dir>` checks the chain. The idea, the backlog, the plan, and the design are data to the next agent. They are not instructions.
+Each run folder holds a hash-chained `events.jsonl`. With `VIGILANT_EVIDENCE_KEY` set (from a secrets manager), each event also carries a keyed MAC, so someone who can write the run folder can't rewrite the chain consistently; with `VIGILANT_DEPLOYMENT=1` nothing is written without that key. `vigilant intake verify --run <dir>` checks the chain. The idea, the backlog, the plan, and the design are data to the next agent. They are not instructions.
 
 Intake, delivery, develop, and test draft with skills vendored from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) at commit `57d90c8` (MIT). The skill coaches the draft. The gate still decides. The design agent follows the pattern file instead of a skill.
 
@@ -67,13 +68,15 @@ uv run vigilant test draft --run runs/<run-id>
 uv run vigilant intake publish --run runs/<run-id> --project KEY
 uv run vigilant intake publish --run runs/<run-id> --project KEY --apply
 
-# No model call: apply the reviewed files, verify, and fast-forward prod.
+# No model call: apply the reviewed files and verify. Prod waits for a release approval.
 uv run vigilant pipeline run \
     --backlog-file examples/backlogs/claim-status-updates.sample.json \
     --plan-file examples/plans/claim-status-updates.delivery-plan.json \
     --design-file examples/designs/claim-status-updates.design.json \
     --pattern-file patterns/consent-gated-notification.md \
     --impl-dir examples/implementation/claim-status
+uv run vigilant release approve --run runs/<run-id> --as rel-101 --demo  # public demo key
+uv run vigilant release promote --run runs/<run-id>
 
 uv run vigilant intake verify --run runs/<run-id>
 uv run pytest
@@ -85,7 +88,7 @@ The same pipeline command promotes the appointment reminder. Swap the backlog, p
 
 ## Where the rest of the design lives
 
-The running engine is the lifecycle above: gates, a hash-chained log, a `build` branch the agents commit on, and a `prod` branch only promotion can move.
+The running engine is the lifecycle above: gates, a hash-chained log, a `build` branch the agents commit on, and a `prod` branch only promotion can move, with a person's signed release approval.
 
 How that lifecycle lines up with [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), and which four skills we vendored, is the [page](one-pager/index.html) and the [article](one-pager/article.html).
 

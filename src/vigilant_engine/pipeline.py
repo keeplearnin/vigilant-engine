@@ -1,4 +1,4 @@
-"""Run a reviewed backlog through plan, design, implementation, verify, and prod.
+"""Run a reviewed backlog through plan, design, implementation and verify, to a release approval.
 
 File inputs skip the model. The gates are the same ones the agents use.
 """
@@ -21,10 +21,9 @@ from vigilant_engine.evidence import RunStore, digest
 from vigilant_engine.intake.models import Backlog
 from vigilant_engine.intake.quality import lint as lint_backlog
 from vigilant_engine.ship.implement import commit_build, drafts_from_dir
-from vigilant_engine.ship.promote import promote
 from vigilant_engine.ship.scope import has_errors as scope_has_errors
 from vigilant_engine.ship.verify import run_verify
-from vigilant_engine.ship.workspace import head, init_product
+from vigilant_engine.ship.workspace import init_product
 
 
 @dataclass
@@ -105,10 +104,18 @@ def run_from_files(
     if verified["status"] != "pass":
         return _blocked(store, "Verify failed. Prod was not moved.")
 
-    ok, message = promote(workspace, store)
-    if not ok:
-        return _blocked(store, message)
-    return PipelineResult(store.dir, "promoted", message, head(workspace, "prod"))
+    # Verify passing doesn't move prod: a release approver must sign first (ship/release.py).
+    message = (
+        "Verified. Prod moves only after a release approver signs: "
+        f"vigilant release approve --run {store.dir} --as APPROVER, "
+        f"then vigilant release promote --run {store.dir}."
+    )
+    store.events.append(
+        "release.awaiting_approval",
+        actor="system:pipeline",
+        payload={"sha": verified["sha"]},
+    )
+    return PipelineResult(store.dir, "awaiting_release_approval", message)
 
 
 def _blocked(store: RunStore, message: str) -> PipelineResult:

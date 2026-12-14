@@ -28,3 +28,9 @@ Template: Context → Decision → Consequences (positive / negative) → Altern
 | ADR | Title | Status |
 |---|---|---|
 | [0011](0011-runtime-governance-boundary-with-hall-monitor.md) | Where deterministic rules gate model and tool calls: hall-monitor at runtime, vigilant-engine at the lifecycle | Accepted |
+
+### Enforced in this build
+
+| ADR | Title | Status |
+|---|---|---|
+| [0012](0012-signed-release-approval-and-keyed-evidence.md) | Prod moves only with a signed release approval; the evidence log is keyed | Accepted |
