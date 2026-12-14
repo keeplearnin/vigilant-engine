@@ -12,6 +12,7 @@ from .conftest import FakeLLM
 
 # --- schema ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("model", [Backlog, ClarifyingQuestions])
 def test_schema_fits_structured_outputs_subset(model):
     schema = output_schema(model)  # raises if unsupported keys or open objects
@@ -20,6 +21,7 @@ def test_schema_fits_structured_outputs_subset(model):
 
 
 # --- quality gate -----------------------------------------------------------------------
+
 
 def rules(findings, severity="error"):
     return {f.rule for f in findings if f.severity == severity}
@@ -36,6 +38,7 @@ def test_bad_user_story_and_thin_criteria(make_backlog):
         story = d["epics"][0]["features"][0]["stories"][0]
         story["user_story"] = "Show claim status"
         story["acceptance_criteria"] = story["acceptance_criteria"][:1]
+
     found = rules(lint(Backlog.model_validate(make_backlog(mutate))))
     assert {"user-story-format", "acceptance-criteria"} <= found
 
@@ -46,6 +49,7 @@ def test_spike_needs_one_criterion_and_no_user_format(make_backlog):
         story["kind"] = "spike"
         story["user_story"] = "Investigate the claims status API."
         story["acceptance_criteria"] = story["acceptance_criteria"][:1]
+
     assert rules(lint(Backlog.model_validate(make_backlog(mutate)))) == set()
 
 
@@ -55,6 +59,7 @@ def test_duplicate_unknown_and_cyclic_dependencies(make_backlog):
         stories[0]["depends_on"] = ["story-missing-docs"]  # cycle with story-missing-docs
         d["epics"][0]["features"][1]["stories"][0]["depends_on"] = ["story-ghost"]
         d["epics"][0]["features"][1]["ref"] = "feat-status-page"  # duplicate
+
     found = rules(lint(Backlog.model_validate(make_backlog(mutate))))
     assert {"dependency-cycle", "unknown-dependency", "duplicate-ref"} <= found
 
@@ -62,6 +67,7 @@ def test_duplicate_unknown_and_cyclic_dependencies(make_backlog):
 def test_size_limits_and_large_story_warning(make_backlog):
     def mutate(d):
         d["epics"][0]["features"][0]["stories"][0]["story_points"] = 13
+
     backlog = Backlog.model_validate(make_backlog(mutate))
     findings = lint(backlog, Limits(max_stories_per_feature=1))
     assert "too-many-stories" in rules(findings)
@@ -70,9 +76,11 @@ def test_size_limits_and_large_story_warning(make_backlog):
 
 # --- planner --------------------------------------------------------------------------
 
+
 def test_planner_repairs_until_gate_passes(make_backlog, backlog_dict, tmp_path):
-    broken = make_backlog(lambda d: d["epics"][0]["features"][0]["stories"][0]
-                          .update(user_story="Show status"))
+    broken = make_backlog(
+        lambda d: d["epics"][0]["features"][0]["stories"][0].update(user_story="Show status")
+    )
     llm = FakeLLM(broken, backlog_dict)
     events = EventLog(tmp_path / "events.jsonl")
     result = BacklogPlanner(llm, events=events).plan(IdeaBrief(idea="Claim status for customers"))
@@ -113,14 +121,19 @@ def test_idea_is_wrapped_as_data():
 
 # --- helpers --------------------------------------------------------------------------
 
+
 class Block:
     def __init__(self, type_, text=""):
         self.type, self.text = type_, text
 
 
 def test_final_text_ignores_text_before_fallback():
-    content = [Block("thinking"), Block("text", '{"partial'), Block("fallback"),
-               Block("text", '{"ok": true}')]
+    content = [
+        Block("thinking"),
+        Block("text", '{"partial'),
+        Block("fallback"),
+        Block("text", '{"ok": true}'),
+    ]
     assert final_text(content) == ('{"ok": true}', True)
     assert final_text([Block("text", "a"), Block("text", "b")]) == ("ab", False)
 

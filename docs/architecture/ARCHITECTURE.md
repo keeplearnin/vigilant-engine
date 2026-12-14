@@ -271,13 +271,13 @@ hard failures. Every gate emits SARIF-compatible findings.
 
 ```python
 class Gate(Protocol):
-    id: str                      # e.g. "g2.secrets.gitleaks"
-    version: str                 # pinned tool + rule-pack version, recorded in evidence
+    id: str  # e.g. "g2.secrets.gitleaks"
+    version: str  # pinned tool + rule-pack version, recorded in evidence
     tier: GateTier
     blocking: bool
 
     def applies_to(self, change: Changeset, contract: ChangeContract) -> bool: ...
-    def run(self, ctx: GateContext) -> GateResult: ...   # must be deterministic for a given SHA
+    def run(self, ctx: GateContext) -> GateResult: ...  # must be deterministic for a given SHA
 ```
 
 ## 8. Risk scoring and approval routing

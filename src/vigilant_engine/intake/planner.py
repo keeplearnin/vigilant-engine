@@ -66,9 +66,7 @@ class BacklogPlanner:
                 f"Unknown prompt version {prompt_version!r}; choose from {sorted(prompts.PROMPTS)}."
             )
         self.prompt_version = prompt_version
-        self.system_prompt = with_guidance(
-            prompts.PROMPTS[prompt_version], AGENT_SKILLS["intake"]
-        )
+        self.system_prompt = with_guidance(prompts.PROMPTS[prompt_version], AGENT_SKILLS["intake"])
         self.llm = llm
         self.limits = limits or Limits()
         self.max_repairs = max_repairs

@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-bedrock = ["anthropic[bedrock]>=2.10,<3"]
+bedrock = ["anthropic[bedrock]>=2.20.0,<3"]
 
 [project.scripts]
 vigilant = "vigilant_engine.interfaces.cli:main"
