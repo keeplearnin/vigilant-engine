@@ -1,6 +1,6 @@
 # ADR-0013: Locked dependencies are scanned and inventoried; the ruleset main should have is kept as code
 
-- **Status:** Accepted; the ruleset itself is not yet applied
+- **Status:** Accepted; the ruleset applied on `main` on 14 December 2026 (see Amendment)
 - **Date:** 2026-12-14
 
 ## Context
@@ -68,3 +68,23 @@ both, with the same code, so the two products hold one standard.
   The tests check the ruleset file, not GitHub: until a check compares them, the ruleset is
   declared, not enforced. With no bypass an emergency fix also has to pass CI; the owner can
   still edit or disable the ruleset, which GitHub records in the repository's audit log.
+
+## Amendment (14 December 2026): what GitHub enforces
+
+The owner applied the file on 14 December 2026 (ruleset 29447995). GitHub now enforces on
+`main` a pull request, the checks "Lint and tests" and "Dependency scan and SBOM" passing on the
+latest code, merge commits only, and no deletion or force push, with no bypass actors; but it
+requires zero approving reviews, there is one maintainer, CODEOWNERS still does not bind
+(code-owner review is not required), and the owner can edit or disable the ruleset in GitHub.
+So `main` is protected by status checks, not independent review, and the governance exception
+above stands; ADR-0012's trust root (the approver list) is still guarded only by those checks.
+
+The "until a check compares them" limit is partly met outside this repository: the independent
+verifier (`keeplearnin/bounded-autonomy-verifier`) reads the rules in force on `main` daily and
+checks that a pull request and every required check this file names are enforced and that
+deletion and force pushes are blocked. It doesn't yet compare the rest of the file (bypass
+actors, merge methods, strict checks). Since its pull request 3 (merged 14 December 2026) a row
+also compares the approving-review count and code-owner review with this file and with the
+values it records (0 and off), so a later requirement for one review is a deliberate change
+there as well as here. A change in GitHub between runs shows
+only at the next run.

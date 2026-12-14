@@ -34,4 +34,4 @@ Template: Context → Decision → Consequences (positive / negative) → Altern
 | ADR | Title | Status |
 |---|---|---|
 | [0012](0012-signed-release-approval-and-keyed-evidence.md) | Prod moves only with a signed release approval; the evidence log is keyed | Accepted |
-| [0013](0013-supply-chain-and-rulesets.md) | Locked dependencies are scanned and inventoried; the ruleset main should have is kept as code | Accepted (ruleset not yet applied) |
+| [0013](0013-supply-chain-and-rulesets.md) | Locked dependencies are scanned and inventoried; the ruleset main should have is kept as code | Accepted (ruleset in force since 2026-12-14; zero approving reviews) |
