@@ -32,7 +32,8 @@ would pass.
 
 - A release takes a person's signature. The approver list is the trust root: changing it needs
   the owner's review (`.github/CODEOWNERS`), which holds only once a branch ruleset requires that
-  review.
+  review. `main`'s ruleset (in force since 14 December 2026, ADR-0013) requires a pull request
+  and the CI checks but zero approving reviews, so CODEOWNERS doesn't bind yet.
 - `VIGILANT_RELEASE_APPROVERS` can point at another approver list, so whoever controls the
   engine's environment controls who may approve. A deployment sets it in managed configuration
   the run's requester can't change; nothing here enforces that.
