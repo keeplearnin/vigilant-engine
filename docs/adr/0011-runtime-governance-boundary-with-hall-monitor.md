@@ -1,6 +1,6 @@
 # ADR-0011: Where deterministic rules gate model and tool calls: hall-monitor at runtime, vigilant-engine at the lifecycle
 
-- **Status:** Proposed
+- **Status:** Accepted (December 2026, by the repository owner). The decisions below are accepted; none is implemented yet, and the verification plan at the end is the work that makes them true.
 - **Date:** 2026-12-13
 - **Related:** [ADR-0001](0001-dual-plane-separation-of-duties.md), [ADR-0003](0003-deterministic-gates-are-authoritative.md), [ADR-0005](0005-hash-chained-evidence-log.md); hall-monitor ADRs 0001, 0004, 0007, 0008, 0028, 0035, 0036 (https://github.com/keeplearnin/hall-monitor)
 - **Basis:** read from vigilant-engine `423c7ab` and hall-monitor `af8979d`. No code was run to write this.
@@ -129,16 +129,16 @@ package both import) is open; see below.
 - **Let an LLM reviewer gate tool calls.** Rejected: it can be injected by the content it reads
   (ADR-0003).
 
-## Open questions
+## Decisions on the open questions
 
-1. Packaging: pinned git dependency on hall-monitor (its tree carries langgraph, fastmcp, langfuse
-   that vigilant-engine does not need), or an extracted package?
-2. Audit scope: add a generic `scope_id` beside `claim_id`, or one `AuditLog` per run folder?
-3. Does the Hartford engagement's `model-routing.yaml` become the manifest source, or stay a
-   separate document?
-4. Who owns the pinned approvals root for vigilant-engine agents?
+Approved by the repository owner, December 2026.
 
-## Verification plan (what would make "Accepted" true)
+1. **Packaging.** vigilant-engine takes a pinned git dependency on a hall-monitor commit, for the model-call path only. A small governance package is extracted once the first tool-using agent (roadmap item 3.1) shows what the seam needs. This avoids carrying langgraph, fastmcp and langfuse into a rewrite.
+2. **Audit scope.** One audit log per run folder. The scoping column `claim_id` becomes a generic `scope_id`, which fits vigilant-engine run folders and avoids SQLite single-writer contention.
+3. **Routing configuration.** Agent manifests are the source of truth for enforcement. The Hartford `model-routing.yaml` stays a reference, with a test that the two agree.
+4. **Approval root.** The repository owner holds the demo root for now. A real root is a deployment decision, and hall-monitor's refusal of demo keys in deployment mode stays on.
+
+## Verification plan (the work that makes the decisions true)
 
 - A test in vigilant-engine that fails if `ClaudeLLM` is reachable without the governed entry point.
 - A test that a tool outside the manifest, a result that addresses the AI, and an out-of-scope

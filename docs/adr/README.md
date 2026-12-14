@@ -27,4 +27,4 @@ Template: Context → Decision → Consequences (positive / negative) → Altern
 
 | ADR | Title | Status |
 |---|---|---|
-| [0011](0011-runtime-governance-boundary-with-hall-monitor.md) | Where deterministic rules gate model and tool calls: hall-monitor at runtime, vigilant-engine at the lifecycle | Proposed |
+| [0011](0011-runtime-governance-boundary-with-hall-monitor.md) | Where deterministic rules gate model and tool calls: hall-monitor at runtime, vigilant-engine at the lifecycle | Accepted |
