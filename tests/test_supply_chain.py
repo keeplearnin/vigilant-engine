@@ -9,7 +9,7 @@
 - .github/rulesets/main.json is the ruleset main should have (ADR 0013). Whether GitHub holds it
   is a repository setting these tests can't see. GitHub has enforced it on main since 14 December
   2026; the independent verifier checks daily that its pull request, required checks and
-  deletion and force-push blocks are in force.
+  deletion and force-push blocks are in force, and that the review count is the recorded 0.
 """
 
 from __future__ import annotations
