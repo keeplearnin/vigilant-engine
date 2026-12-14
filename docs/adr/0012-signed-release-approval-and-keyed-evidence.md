@@ -33,6 +33,9 @@ would pass.
 - A release takes a person's signature. The approver list is the trust root: changing it needs
   the owner's review (`.github/CODEOWNERS`), which holds only once a branch ruleset requires that
   review.
+- `VIGILANT_RELEASE_APPROVERS` can point at another approver list, so whoever controls the
+  engine's environment controls who may approve. A deployment sets it in managed configuration
+  the run's requester can't change; nothing here enforces that.
 - Separation of duties is checked against the logins the run recorded (`human:<login>`). Work
   done outside the run, or under another login, isn't seen; the identity system has to make the
   login mean one person.
