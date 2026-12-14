@@ -83,6 +83,10 @@ The same pipeline command promotes the appointment reminder. Swap the backlog, p
 
 `uv run vigilant ui` opens a local browser for intake. See [docs/agents/web-ui.md](docs/agents/web-ui.md).
 
+## Roadmap
+
+[`ROADMAP.md`](ROADMAP.md) is the plan from 14 December 2026 to 12 March 2027, shared with [hall-monitor](https://github.com/keeplearnin/hall-monitor): eleven governance acceptance criteria, an independent verifier, and one governance core both projects use. For this repository it means CI and CODEOWNERS, a signed release approval by someone other than the run's author before promotion, a keyed evidence chain, model calls through the governed path, and AI-written tests run in a sandbox with no network. None of these is built yet.
+
 ## Where the rest of the design lives
 
 The running engine is the lifecycle above: gates, a hash-chained log, a `build` branch the agents commit on, and a `prod` branch only promotion can move.
