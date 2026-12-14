@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Pinned to commits (a tag can be moved); no token left on disk for later steps.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      # Exactly the lockfile, hashes checked.
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      # No format check yet: much of the existing code and tests predates `ruff format` and isn't
+      # formatted; turning the check on is a separate, whole-repo change.
+
+      # Offline: the tests fake the model client and Jira, so no keys or network are needed.
+      # They include the release-approval and keyed-evidence tests.
+      - name: Tests
+        run: uv run pytest -q
