@@ -57,19 +57,22 @@ def notify(
     if choice is None:
         return None, _decision("blocked", "", template, stage, event_at, "")
     if not template.approved:
-        return None, _decision("blocked", choice.channel, template, stage, event_at,
-                               choice.captured_at)
+        return None, _decision(
+            "blocked", choice.channel, template, stage, event_at, choice.captured_at
+        )
     if choice.channel == "none":
         return None, _decision("suppress", "none", template, stage, event_at, choice.captured_at)
     event = datetime.fromisoformat(event_at)
     clock = datetime.fromisoformat(now)
     if clock - event > WINDOW:
-        return None, _decision("late", choice.channel, template, stage, event_at,
-                               choice.captured_at)
+        return None, _decision(
+            "late", choice.channel, template, stage, event_at, choice.captured_at
+        )
     message = template.text.format(stage=stage, next_step=next_step)
     return message, _decision("send", choice.channel, template, stage, event_at, choice.captured_at)
 
 
-def _decision(outcome: str, channel: str, template: Template, stage: str, event_at: str,
-              choice_at: str) -> Decision:
+def _decision(
+    outcome: str, channel: str, template: Template, stage: str, event_at: str, choice_at: str
+) -> Decision:
     return Decision(outcome, channel, template.id, stage, event_at, choice_at)
