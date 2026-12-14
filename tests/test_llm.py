@@ -14,18 +14,47 @@ from vigilant_engine.llm import FALLBACK_BETA, ClaudeLLM, LLMError, RefusalError
 
 def sse(text: str, stop_reason: str = "end_turn") -> bytes:
     events = [
-        ("message_start", {"type": "message_start", "message": {
-            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
-            "content": [], "stop_reason": None, "stop_sequence": None,
-            "usage": {"input_tokens": 12, "output_tokens": 1}}}),
-        ("content_block_start", {"type": "content_block_start", "index": 0,
-                                 "content_block": {"type": "text", "text": ""}}),
-        ("content_block_delta", {"type": "content_block_delta", "index": 0,
-                                 "delta": {"type": "text_delta", "text": text}}),
+        (
+            "message_start",
+            {
+                "type": "message_start",
+                "message": {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-opus-5-5",
+                    "content": [],
+                    "stop_reason": None,
+                    "stop_sequence": None,
+                    "usage": {"input_tokens": 12, "output_tokens": 1},
+                },
+            },
+        ),
+        (
+            "content_block_start",
+            {
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": {"type": "text", "text": ""},
+            },
+        ),
+        (
+            "content_block_delta",
+            {
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": {"type": "text_delta", "text": text},
+            },
+        ),
         ("content_block_stop", {"type": "content_block_stop", "index": 0}),
-        ("message_delta", {"type": "message_delta",
-                           "delta": {"stop_reason": stop_reason, "stop_sequence": None},
-                           "usage": {"output_tokens": 7}}),
+        (
+            "message_delta",
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": stop_reason, "stop_sequence": None},
+                "usage": {"output_tokens": 7},
+            },
+        ),
         ("message_stop", {"type": "message_stop"}),
     ]
     return "".join(f"event: {e}\ndata: {json.dumps(d)}\n\n" for e, d in events).encode()
@@ -36,15 +65,22 @@ def make_llm(body: bytes, captured: list[httpx.Request]) -> ClaudeLLM:
         captured.append(request)
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body)
 
-    client = Anthropic(api_key="test-key", base_url="http://api.test",
-                       http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    client = Anthropic(
+        api_key="test-key",
+        base_url="http://api.test",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
     return ClaudeLLM(client=client)
 
 
 def call(llm: ClaudeLLM):
-    return llm.structured(system="sys", prompt="hello",
-                          schema=output_schema(ClarifyingQuestions), effort="high",
-                          max_tokens=64000)
+    return llm.structured(
+        system="sys",
+        prompt="hello",
+        schema=output_schema(ClarifyingQuestions),
+        effort="high",
+        max_tokens=64000,
+    )
 
 
 def test_request_shape_and_result():
@@ -68,12 +104,18 @@ def test_request_shape_and_result():
 def test_preamble_is_a_separate_cached_user_block():
     captured: list[httpx.Request] = []
     make_llm(sse('{"questions": []}'), captured).structured(
-        system="sys", preamble="<idea>x</idea>", prompt="task",
-        schema=output_schema(ClarifyingQuestions))
+        system="sys",
+        preamble="<idea>x</idea>",
+        prompt="task",
+        schema=output_schema(ClarifyingQuestions),
+    )
     body = json.loads(captured[0].content)
     first, second = body["messages"][0]["content"]
-    assert first == {"type": "text", "text": "<idea>x</idea>",
-                     "cache_control": {"type": "ephemeral"}}
+    assert first == {
+        "type": "text",
+        "text": "<idea>x</idea>",
+        "cache_control": {"type": "ephemeral"},
+    }
     assert second == {"type": "text", "text": "task"}
     assert body["max_tokens"] == 128000  # default allows long backlogs
     assert "<idea>" not in json.dumps(body["system"])

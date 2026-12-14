@@ -43,8 +43,11 @@ def test_creates_epic_feature_story_with_parents(backlog_dict, tmp_path):
     fake = FakeJira(FULL_HIERARCHY)
     events = EventLog(tmp_path / "events.jsonl")
     pub = JiraPublisher(client_for(fake), tmp_path / "m.json", events=events)
-    report = pub.publish(Backlog.model_validate(backlog_dict),
-                         opts(story_points_field="customfield_10016"), dry_run=False)
+    report = pub.publish(
+        Backlog.model_validate(backlog_dict),
+        opts(story_points_field="customfield_10016"),
+        dry_run=False,
+    )
 
     by_summary = {i["summary"]: i for i in fake.created}
     epic = by_summary["Self-service claim status"]
@@ -85,7 +88,8 @@ def test_missing_story_type_blocks_before_writing(backlog_dict, tmp_path):
     fake = FakeJira([{"name": "Epic", "hierarchyLevel": 1}, {"name": "Task", "hierarchyLevel": 0}])
     with pytest.raises(PublishError, match="Story"):
         JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            Backlog.model_validate(backlog_dict), opts(), dry_run=False)
+            Backlog.model_validate(backlog_dict), opts(), dry_run=False
+        )
     assert fake.created == []
 
 
@@ -99,12 +103,12 @@ def test_definite_failure_resumes_without_duplicates(backlog_dict, tmp_path):
     backlog = Backlog.model_validate(backlog_dict)
     fake = FakeJira(FULL_HIERARCHY, post_script=["ok", "ok", "ok", "400"])
     with pytest.raises(JiraError, match="400"):
-        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            backlog, opts(), dry_run=False)
+        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(backlog, opts(), dry_run=False)
     assert len(fake.created) == 3
 
     report = JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-        backlog, opts(), dry_run=False)
+        backlog, opts(), dry_run=False
+    )
     assert len(report.skipped) == 3 and len(report.created) == 3 and len(fake.created) == 6
 
 
@@ -112,21 +116,23 @@ def test_changed_backlog_cannot_resume_partial_publish(backlog_dict, make_backlo
     fake = FakeJira(FULL_HIERARCHY, post_script=["ok", "ok", "400"])
     with pytest.raises(JiraError):
         JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            Backlog.model_validate(backlog_dict), opts(), dry_run=False)
+            Backlog.model_validate(backlog_dict), opts(), dry_run=False
+        )
     edited = Backlog.model_validate(make_backlog(lambda d: d.update(vision="Something else")))
     with pytest.raises(PublishError, match="changed"):
-        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            edited, opts(), dry_run=False)
+        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(edited, opts(), dry_run=False)
 
 
 def test_retries_on_429(backlog_dict, tmp_path):
     fake = FakeJira(FULL_HIERARCHY, post_script=["429", "429"])
     JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-        Backlog.model_validate(backlog_dict), opts(), dry_run=False)
+        Backlog.model_validate(backlog_dict), opts(), dry_run=False
+    )
     assert len(fake.created) == 6
 
 
 # --- ambiguous writes are never retried blindly ------------------------------------------
+
 
 class Clock:
     def __init__(self):
@@ -144,8 +150,7 @@ def publisher(fake, tmp_path, clock):
 
 
 @pytest.mark.parametrize("failure", ["commit_504", "commit_reset"])
-def test_ambiguous_write_that_committed_is_adopted_not_duplicated(
-        backlog_dict, tmp_path, failure):
+def test_ambiguous_write_that_committed_is_adopted_not_duplicated(backlog_dict, tmp_path, failure):
     backlog, clock = Backlog.model_validate(backlog_dict), Clock()
     fake = FakeJira(FULL_HIERARCHY, post_script=["ok", "ok", failure])
     with pytest.raises(PublishError, match="may or may not"):
@@ -198,14 +203,16 @@ def test_several_matches_stop_for_manual_cleanup(backlog_dict, tmp_path):
 def test_connection_refused_is_safe_to_retry(backlog_dict, tmp_path):
     fake = FakeJira(FULL_HIERARCHY, post_script=["connect_error"])
     JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-        Backlog.model_validate(backlog_dict), opts(), dry_run=False)
+        Backlog.model_validate(backlog_dict), opts(), dry_run=False
+    )
     assert len(fake.created) == 6
 
 
 def test_reads_retry_on_503_and_timeouts(backlog_dict, tmp_path):
     fake = FakeJira(FULL_HIERARCHY, get_script=["503", "read_timeout"])
     report = JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-        Backlog.model_validate(backlog_dict), opts())
+        Backlog.model_validate(backlog_dict), opts()
+    )
     assert len(report.planned) == 6
 
 
@@ -213,13 +220,15 @@ def test_read_network_errors_become_jira_errors(backlog_dict, tmp_path):
     fake = FakeJira(FULL_HIERARCHY, get_script=["read_timeout"] * 5)
     with pytest.raises(JiraError, match="Network error"):
         JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            Backlog.model_validate(backlog_dict), opts())
+            Backlog.model_validate(backlog_dict), opts()
+        )
 
 
 @pytest.mark.parametrize("body", [b"null", b'["bad request"]', b'"oops"', b"<html>x</html>"])
 def test_odd_error_bodies_still_raise_jira_error(body):
     def handler(request):
         return httpx.Response(400, content=body)
+
     cfg = JiraConfig(base_url="https://example.atlassian.net", email="a@b.c", api_token="t")
     client = JiraClient(cfg, transport=httpx.MockTransport(handler), sleep=lambda s: None)
     with pytest.raises(JiraError, match="400"):
@@ -227,6 +236,7 @@ def test_odd_error_bodies_still_raise_jira_error(body):
 
 
 # --- the approved plan is the executed plan; resume keeps the same shape -------------------
+
 
 def test_execute_runs_the_approved_plan_without_replanning(backlog_dict, tmp_path):
     fake = FakeJira(FULL_HIERARCHY)
@@ -243,39 +253,43 @@ def test_resume_keeps_feature_mode(backlog_dict, tmp_path):
     backlog = Backlog.model_validate(backlog_dict)
     fake = FakeJira(FULL_HIERARCHY, post_script=["ok", "ok", "400"])
     with pytest.raises(JiraError):
-        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            backlog, opts(), dry_run=False)
+        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(backlog, opts(), dry_run=False)
 
     with pytest.raises(PublishError, match="issue-type mode"):
         JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            backlog, opts(feature_mode="label"), dry_run=False)
+            backlog, opts(feature_mode="label"), dry_run=False
+        )
     with pytest.raises(PublishError, match="issue types"):
         JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            backlog, opts(story_type="Task"), dry_run=False)
+            backlog, opts(story_type="Task"), dry_run=False
+        )
 
     fake.issue_types = DEFAULT_HIERARCHY  # Feature type removed: auto must not switch modes
     with pytest.raises(PublishError, match="does not exist"):
-        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-            backlog, opts(), dry_run=False)
+        JiraPublisher(client_for(fake), tmp_path / "m.json").publish(backlog, opts(), dry_run=False)
 
     fake.issue_types = FULL_HIERARCHY
     report = JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-        backlog, opts(), dry_run=False)
+        backlog, opts(), dry_run=False
+    )
     assert report.feature_mode == "issue-type" and len(fake.created) == 6
 
 
 def test_offline_preview_without_client(backlog_dict, tmp_path):
     report = JiraPublisher(None, tmp_path / "m.json").publish(
-        Backlog.model_validate(backlog_dict), opts(feature_mode="label"))
+        Backlog.model_validate(backlog_dict), opts(feature_mode="label")
+    )
     assert report.feature_mode == "label" and "Preflight skipped" in report.warnings[0]
 
 
 # --- team-managed project with no Story type: Epic > Feature > Subtask ----------------------
 
+
 def test_stories_as_subtasks_under_features(backlog_dict, tmp_path):
     fake = FakeJira(TEAM_MANAGED)
     report = JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-        Backlog.model_validate(backlog_dict), opts(story_type="Subtask"), dry_run=False)
+        Backlog.model_validate(backlog_dict), opts(story_type="Subtask"), dry_run=False
+    )
     assert report.feature_mode == "issue-type"
     by_summary = {i["summary"]: i for i in fake.created}
     feature = by_summary["Claim status page"]
@@ -288,8 +302,9 @@ def test_stories_as_subtasks_under_features(backlog_dict, tmp_path):
 def test_subtask_stories_cannot_use_label_mode(backlog_dict, tmp_path):
     pub = JiraPublisher(client_for(FakeJira(TEAM_MANAGED)), tmp_path / "m.json")
     with pytest.raises(PublishError, match="sub-task type"):
-        pub.publish(Backlog.model_validate(backlog_dict),
-                    opts(story_type="Subtask", feature_mode="label"))
+        pub.publish(
+            Backlog.model_validate(backlog_dict), opts(story_type="Subtask", feature_mode="label")
+        )
 
 
 def test_missing_story_type_names_the_option(backlog_dict, tmp_path):
@@ -306,7 +321,8 @@ def test_dependencies_created_first_and_linked(backlog_dict, tmp_path):
     data["epics"][0]["features"][1]["stories"][0]["depends_on"] = []
     fake = FakeJira(FULL_HIERARCHY)
     JiraPublisher(client_for(fake), tmp_path / "m.json").publish(
-        Backlog.model_validate(data), opts(), dry_run=False)
+        Backlog.model_validate(data), opts(), dry_run=False
+    )
     order = [i["summary"] for i in fake.created]
     assert order.index("Story story-missing-docs") < order.index("Story story-view-status")
     view = next(i for i in fake.created if i["summary"] == "Story story-view-status")
@@ -325,6 +341,7 @@ def test_approval_anchor_written_to_every_issue(backlog_dict, tmp_path):
 def test_search_stops_on_repeated_page_token():
     def handler(request):
         return httpx.Response(200, json={"issues": [], "nextPageToken": "same", "isLast": False})
+
     cfg = JiraConfig(base_url="https://example.atlassian.net", email="a@b.c", api_token="t")
     client = JiraClient(cfg, transport=httpx.MockTransport(handler), sleep=lambda s: None)
     with pytest.raises(JiraError, match="same page token"):
