@@ -1,0 +1,13 @@
+{
+  "_comment": "People who may approve a release to prod. A release needs one of them to sign the verified commit and verify record, and they must have taken no part in the run. demo_key: true marks a key derived from a public seed (anyone can sign as that person); a deployment (VIGILANT_DEPLOYMENT=1) refuses those and uses keys from its identity system. Changes to this file need the owner's review (.github/CODEOWNERS).",
+  "approvers": [
+    {
+      "id": "rel-101",
+      "name": "Jordan Ellis (fictional)",
+      "role": "Release manager",
+      "login": "release-approver-demo",
+      "public_key": "liQh+Xf2gB2MgB02p8ijrv34/aDeK2L+sxpnQt27nNI=",
+      "demo_key": true
+    }
+  ]
+}

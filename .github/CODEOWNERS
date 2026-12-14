@@ -1,0 +1,8 @@
+# Changes to the release approvers (who may move prod), the promotion and release code, the
+# evidence log, the CI workflow and the standards need the owner's review. CODEOWNERS takes
+# effect only with a branch ruleset that requires code-owner review.
+/governance/                       @keeplearnin
+/src/vigilant_engine/ship/         @keeplearnin
+/src/vigilant_engine/evidence.py   @keeplearnin
+/.github/                          @keeplearnin
+/standards/                        @keeplearnin

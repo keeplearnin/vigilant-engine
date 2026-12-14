@@ -11,7 +11,8 @@ flowchart LR
     D[Design passed] --> I[Develop agent<br/>src/ on build]
     I --> T[Test agent<br/>tests/ on build]
     T --> V[pytest on that commit]
-    V -- pass --> P[Fast-forward prod]
+    V -- pass --> A[Release approver signs<br/>not a run participant]
+    A --> P[Fast-forward prod]
     V -- fail --> X([Prod stays put])
 ```
 
@@ -25,11 +26,16 @@ flowchart LR
   pytest there. The user environment is not passed in. Uncommitted files are not tested.
 - Promote fast-forwards `prod` only when the verify record says pass and its commit is
   still the tip of `build`. A later commit requires verify again.
+- Verify passing is not enough: a person listed in `governance/release-approvers.json` must
+  sign the release (Ed25519) over the run, the verified commit, the verify record's hash and
+  the evidence log's head as they reviewed it. Promotion checks the signature, that nothing it
+  covers changed, and that the approver took no part in the run. See
+  [ADR-0012](../adr/0012-signed-release-approval-and-keyed-evidence.md).
 - A failing test does not move `prod`.
 
 ## Command
 
-Apply the reviewed claim-status files and promote, with no model call:
+Apply the reviewed claim-status files and verify, with no model call, then approve and promote:
 
 ```bash
 uv run vigilant pipeline run \
@@ -38,11 +44,17 @@ uv run vigilant pipeline run \
     --design-file examples/designs/claim-status-updates.design.json \
     --pattern-file patterns/consent-gated-notification.md \
     --impl-dir examples/implementation/claim-status
+
+# A release approver who took no part in the run signs; --demo uses the public demo key.
+uv run vigilant release approve --run runs/<run-id> --as rel-101 --demo
+uv run vigilant release promote --run runs/<run-id>
 ```
 
-The same command promotes the smaller appointment-reminder spec. Swap the backlog, plan, design, and impl-dir for the files under `examples/` named `appointment-reminder`. The pattern file stays the same.
+The same commands promote the smaller appointment-reminder spec. Swap the backlog, plan, design, and impl-dir for the files under `examples/` named `appointment-reminder`. The pattern file stays the same.
 
-Exit `0` when `prod` is at the verified commit. Exit `2` when a gate blocks. The run folder
+`pipeline run` exits `0` when verify passed and the run waits for a release approval, `2`
+when a gate blocks. `release promote` exits `0` when `prod` is at the approved commit, `2`
+when the approval is missing or doesn't hold. The run folder
 holds the plan, the design, the product repository, `verify.json`, and the hash-chained log.
 
 `vigilant delivery plan` and `vigilant design draft` call Claude when you want a new draft

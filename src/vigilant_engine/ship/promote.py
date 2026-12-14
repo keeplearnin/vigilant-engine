@@ -1,11 +1,16 @@
-"""Move prod to the verified build commit. Nothing else in the engine does this."""
+"""Move prod to the verified build commit. Nothing else in the engine does this.
+
+Only with a person's signed release approval (release.py): verify passing is necessary, not
+sufficient.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from vigilant_engine.evidence import RunStore
+from vigilant_engine.evidence import RunStore, digest
 
+from .release import check_release
 from .verify import VERIFY_FILE
 from .workspace import ShipError, current_branch, git, head
 
@@ -21,6 +26,18 @@ def promote(workspace: Path, store: RunStore) -> tuple[bool, str]:
         return _deny(store, "Verify did not pass. Prod was not moved.")
     if record.get("sha") != build:
         return _deny(store, "The build commit changed after verify. Verify again.")
+    approved, message, approval = check_release(store, workspace)
+    if not approved or approval is None:
+        return _deny(store, message)
+    store.events.append(
+        "release.approved",
+        actor="system:promotion",
+        payload={
+            "sha": build,
+            "approver": approval["approver"],
+            "approval_digest": digest(approval),
+        },
+    )
     current = head(workspace, "prod")
     if current == build:
         _return_to_build(workspace)

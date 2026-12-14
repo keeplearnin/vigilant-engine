@@ -1,4 +1,4 @@
-"""End-to-end: a reviewed backlog is planned, designed, built, verified, and promoted."""
+"""End-to-end: a reviewed backlog is planned, designed, built, verified, approved and promoted."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from vigilant_engine.drafting.guidance import AGENT_SKILLS, with_guidance
 from vigilant_engine.evidence import RunStore
 from vigilant_engine.intake.models import Backlog, output_schema
 from vigilant_engine.pipeline import run_from_files
+from vigilant_engine.ship.promote import promote
+from vigilant_engine.ship.release import approve_release, demo_private_key
 from vigilant_engine.ship.workspace import current_branch, head
 
 from .conftest import FakeLLM
@@ -99,6 +101,17 @@ def test_design_planner_repairs_a_missing_deferred_story():
     assert "drafting_guidance" not in llm.requests[0]["system"]
 
 
+def _approve_and_promote(result):
+    """A release approver signs, then prod moves (ship/release.py)."""
+    assert result.status == "awaiting_release_approval", result.message
+    store = RunStore.open(result.run_dir)
+    workspace = result.run_dir / "workspace"
+    approve_release(store, workspace, "rel-101", demo_private_key("rel-101"))
+    ok, message = promote(workspace, store)
+    assert ok, message
+    return head(workspace, "prod")
+
+
 def test_pipeline_promotes_the_claim_status_product(tmp_path):
     result = run_from_files(
         runs_dir=tmp_path,
@@ -108,10 +121,9 @@ def test_pipeline_promotes_the_claim_status_product(tmp_path):
         pattern_file=PATTERN,
         impl_dir=IMPL,
     )
-    assert result.status == "promoted", result.message
+    prod = _approve_and_promote(result)
     workspace = result.run_dir / "workspace"
-    assert head(workspace, "prod") == result.prod_sha
-    assert head(workspace, "prod") == head(workspace, "build")
+    assert prod == head(workspace, "build")
     assert current_branch(workspace) == "build"
     store = RunStore.open(result.run_dir)
     assert store.events.verify()[0]
@@ -130,9 +142,9 @@ def test_pipeline_promotes_the_appointment_reminder(tmp_path):
         pattern_file=PATTERN,
         impl_dir=APPT_IMPL,
     )
-    assert result.status == "promoted", result.message
+    prod = _approve_and_promote(result)
     workspace = result.run_dir / "workspace"
-    assert head(workspace, "prod") == result.prod_sha
+    assert prod == head(workspace, "build")
     assert current_branch(workspace) == "build"
 
 
