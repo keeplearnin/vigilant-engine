@@ -24,7 +24,7 @@ vigilant = "vigilant_engine.interfaces.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.4",
     "ruff>=0.17.7",
 ]
 
