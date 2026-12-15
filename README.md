@@ -2,7 +2,7 @@
 
 A local control plane for spec-driven delivery. Agents draft the backlog, the plan, the design, the source, and the tests. Deterministic gates decide whether any of that can move forward. Only promotion fast-forwards a `prod` branch, and only after pytest passes on the recorded commit and a person who took no part in the run signs the release.
 
-Python 3.12. The target design, including pieces this build does not run yet, is in [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md).
+Python 3.12. Start with this README and [ADR-0012](docs/adr/0012-signed-release-approval-and-keyed-evidence.md): together they describe what this build runs. [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) and the [Hartford pack](docs/engagements/the-hartford/) are designs, including pieces this build does not run.
 
 ## What runs
 
@@ -88,13 +88,13 @@ The same pipeline command promotes the appointment reminder. Swap the backlog, p
 
 ## Roadmap
 
-[`ROADMAP.md`](ROADMAP.md) is *Bounded Autonomy*, the four-week plan from 14 December 2026 to 10 January 2027, shared with [hall-monitor](https://github.com/keeplearnin/hall-monitor): the Bounded Autonomy Standard's eleven acceptance criteria, an independent verifier, and one governance core both projects use. It is planned as five releases, each built for a named adopter and ending in a demo and an exit check. CI, CODEOWNERS, a dependency scan with an SBOM, and a signed release approval by someone who took no part in the run are already built. Release R3 ("Govern AI code changes") is this repository's turn: working against an existing repository and its pull requests, the evidence key required by default (today the log is keyed when a key is set, and a key is required only in deployment mode), model calls through the governed path, and AI-written tests run in a sandbox with no network. Those are not built yet.
+[`ROADMAP.md`](ROADMAP.md) is *Bounded Autonomy*, the four-week plan from 14 December 2026 to 10 January 2027, shared with [hall-monitor](https://github.com/keeplearnin/hall-monitor): the Bounded Autonomy Standard's eleven acceptance criteria, an independent verifier, and one governance core both projects use. It is planned as four weekly releases (adopt and enforce, verify and prove, unify and integrate, trust and release in v0.2), each built for a named adopter and ending in a demo and an exit check. CI, CODEOWNERS, a dependency scan with an SBOM, and a signed release approval by someone who took no part in the run are already built. Week 3 ("Unify and integrate") is this repository's turn: working against an existing repository and its pull requests, the evidence key required by default (today the log is keyed when a key is set, and a key is required only in deployment mode), model calls through the governed path, and AI-written tests run in a sandbox with no network; its direct Bedrock option goes behind the governed path, or is refused if the second-provider stretch goal is not met. Those are not built yet.
 
 ## Where the rest of the design lives
 
 The running engine is the lifecycle above: gates, a hash-chained log, a `build` branch the agents commit on, and a `prod` branch only promotion can move, with a person's signed release approval.
 
-The repository holds itself to the same standard. Every pull request, every push to `main` and a weekly run scan both lockfiles for known vulnerabilities and keep a CycloneDX SBOM. The ruleset `main` should have is committed in `.github/rulesets/main.json`: a pull request, both CI jobs required and no bypass. It isn't applied yet, and while there is one maintainer it requires no review, which is a recorded governance exception ([ADR-0013](docs/adr/0013-supply-chain-and-rulesets.md)).
+The repository holds itself to the same standard. Every pull request, every push to `main` and a weekly run scan both lockfiles for known vulnerabilities and keep a CycloneDX SBOM. The ruleset for `main` is committed in `.github/rulesets/main.json`: a pull request, both CI jobs required, merge commits only, no deletion or force push and no bypass. GitHub has enforced it since 14 December 2026. While there is one maintainer it requires no review, CODEOWNERS doesn't bind, and the owner can edit the ruleset in GitHub, which is a recorded governance exception ([ADR-0013](docs/adr/0013-supply-chain-and-rulesets.md)).
 
 How that lifecycle lines up with [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), and which four skills we vendored, is the [page](one-pager/index.html) and the [article](one-pager/article.html).
 
