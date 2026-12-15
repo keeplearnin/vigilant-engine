@@ -25,7 +25,7 @@ vigilant = "vigilant_engine.interfaces.cli:main"
 dev = [
     "pytest>=8",
     "pyyaml==6.0.3",
-    "ruff>=0.6",
+    "ruff>=0.17.7",
 ]
 
 [build-system]
